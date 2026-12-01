@@ -1,1 +1,364 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#10172a">
+    <meta name="description" content="Plataforma educativa privada">
+
+    <title>Aula | Plataforma educativa</title>
+
+    <link rel="stylesheet" href="assets/css/style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="assets/js/app.js" defer></script>
+</head>
+
+<body>
+
+    <div class="background-effects">
+        <div class="glow glow-one"></div>
+        <div class="glow glow-two"></div>
+        <div class="grid-pattern"></div>
+    </div>
+
+    <main class="main-container">
+
+        <!-- LOGO -->
+
+        <header class="brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none">
+                    <path d="M3 9L12 4L21 9L12 14L3 9Z"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linejoin="round"/>
+                    <path d="M7 11.2V16C10 18.5 14 18.5 17 16V11.2"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"/>
+                    <path d="M21 9V15"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <div>
+                <div class="brand-name">AULA<span>.</span></div>
+                <div class="brand-subtitle">PLATAFORMA EDUCATIVA</div>
+            </div>
+        </header>
+
+
+        <!-- CONTENIDO PRINCIPAL -->
+
+        <section class="auth-card">
+
+            <!-- LOGIN DEL ALUMNO -->
+
+            <section id="login-view" class="view active">
+
+                <div class="view-heading">
+                    <div class="eyebrow">
+                        <span class="status-dot"></span>
+                        ESPACIO DEL ALUMNO
+                    </div>
+
+                    <h1>Bienvenido<span>.</span></h1>
+
+                    <p>
+                        Introduce tu contraseña personal
+                        para acceder a tu aula.
+                    </p>
+                </div>
+
+                <form id="login-form">
+
+                    <label for="student-pin">
+                        Tu contraseña
+                    </label>
+
+                    <div class="input-wrapper">
+
+                        <div class="input-icon">
+                            <svg viewBox="0 0 24 24" fill="none">
+                                <rect x="4" y="10" width="16" height="11"
+                                    rx="2"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"/>
+                                <path d="M8 10V7a4 4 0 118 0v3"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"
+                                    stroke-linecap="round"/>
+                            </svg>
+                        </div>
+
+                        <input
+                            id="student-pin"
+                            type="password"
+                            inputmode="numeric"
+                            autocomplete="off"
+                            maxlength="8"
+                            minlength="6"
+                            pattern="[0-9]{6,8}"
+                            placeholder="Introduce tu clave"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="visibility-button"
+                            data-toggle="student-pin"
+                            aria-label="Mostrar contraseña"
+                        >
+                            <svg viewBox="0 0 24 24" fill="none">
+                                <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"/>
+                                <circle cx="12" cy="12" r="3"
+                                    stroke="currentColor"
+                                    stroke-width="1.7"/>
+                            </svg>
+                        </button>
+
+                    </div>
+
+                    <p class="input-hint">
+                        Tu contraseña debe tener entre 6 y 8 cifras.
+                    </p>
+
+                    <button class="primary-button" type="submit">
+                        <span>Iniciar sesión</span>
+
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M5 12H19M12 5L19 12L12 19"
+                                stroke="currentColor"
+                                stroke-width="1.8"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+
+                </form>
+
+            </section>
+
+
+            <!-- RECUPERACIÓN -->
+
+            <section id="recovery-view" class="view">
+
+                <button class="back-button" data-view="login-view">
+                    <span>←</span> Volver al inicio
+                </button>
+
+                <div class="view-heading">
+                    <div class="eyebrow">
+                        RECUPERACIÓN DE CUENTA
+                    </div>
+
+                    <h1>Recuperar<span>.</span></h1>
+
+                    <p>
+                        Necesitas una autorización previa
+                        del profesor para cambiar tu contraseña.
+                    </p>
+                </div>
+
+                <form id="recovery-form">
+
+                    <label for="recovery-user">
+                        Código de alumno
+                    </label>
+
+                    <div class="input-wrapper">
+                        <input
+                            id="recovery-user"
+                            type="text"
+                            placeholder="Ej. ALU-0001"
+                            autocomplete="off"
+                            required
+                        >
+                    </div>
+
+                    <label for="recovery-code">
+                        Código de recuperación
+                    </label>
+
+                    <div class="input-wrapper">
+                        <input
+                            id="recovery-code"
+                            type="text"
+                            placeholder="Código proporcionado"
+                            autocomplete="off"
+                            required
+                        >
+                    </div>
+
+                    <label for="new-pin">
+                        Nueva contraseña
+                    </label>
+
+                    <div class="input-wrapper">
+                        <input
+                            id="new-pin"
+                            type="password"
+                            inputmode="numeric"
+                            minlength="6"
+                            maxlength="8"
+                            pattern="[0-9]{6,8}"
+                            placeholder="Entre 6 y 8 cifras"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="visibility-button"
+                            data-toggle="new-pin"
+                            aria-label="Mostrar contraseña"
+                        >
+                            ◉
+                        </button>
+                    </div>
+
+                    <label for="confirm-pin">
+                        Repite la nueva contraseña
+                    </label>
+
+                    <div class="input-wrapper">
+                        <input
+                            id="confirm-pin"
+                            type="password"
+                            inputmode="numeric"
+                            minlength="6"
+                            maxlength="8"
+                            pattern="[0-9]{6,8}"
+                            placeholder="Repite tu contraseña"
+                            required
+                        >
+                    </div>
+
+                    <button class="primary-button" type="submit">
+                        Cambiar contraseña →
+                    </button>
+
+                </form>
+
+            </section>
+
+
+            <!-- ACCESO PROFESOR -->
+
+            <section id="teacher-view" class="view">
+
+                <button class="back-button" data-view="login-view">
+                    <span>←</span> Volver al inicio
+                </button>
+
+                <div class="view-heading">
+
+                    <div class="eyebrow teacher-eyebrow">
+                        <span class="teacher-dot"></span>
+                        ADMINISTRACIÓN
+                    </div>
+
+                    <h1>Profesor<span>.</span></h1>
+
+                    <p>
+                        Acceso privado al panel de administración.
+                    </p>
+
+                </div>
+
+                <form id="teacher-form">
+
+                    <label for="teacher-email">
+                        Correo electrónico
+                    </label>
+
+                    <div class="input-wrapper">
+                        <input
+                            id="teacher-email"
+                            type="email"
+                            placeholder="Correo del administrador"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+
+                    <label for="teacher-password">
+                        Contraseña
+                    </label>
+
+                    <div class="input-wrapper">
+
+                        <input
+                            id="teacher-password"
+                            type="password"
+                            placeholder="Contraseña del profesor"
+                            autocomplete="current-password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            class="visibility-button"
+                            data-toggle="teacher-password"
+                            aria-label="Mostrar contraseña"
+                        >
+                            ◉
+                        </button>
+
+                    </div>
+
+                    <button class="primary-button teacher-button" type="submit">
+                        Entrar al panel →
+                    </button>
+
+                </form>
+
+            </section>
+
+
+            <!-- MENSAJES -->
+
+            <div id="message" class="message" role="status" aria-live="polite"></div>
+
+            <!-- NAVEGACIÓN INFERIOR -->
+
+            <footer class="auth-footer" id="auth-footer">
+
+                <button data-view="recovery-view">
+                    RECUPERAR
+                </button>
+
+                <span class="footer-divider"></span>
+
+                <button data-view="teacher-view">
+                    ACCESO DEL PROFESOR
+                </button>
+
+            </footer>
+
+        </section>
+
+
+        <!-- PIE DE PÁGINA -->
+
+        <footer class="page-footer">
+            <span>© 2026 AULA</span>
+            <span>PLATAFORMA EDUCATIVA PRIVADA</span>
+        </footer>
+
+    </main>
+
+</body>
+</html>
+
