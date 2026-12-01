@@ -1,20 +1,30 @@
 async function studentPanel(){
   const s = getSession();
   const app = document.getElementById('app');
-  app.innerHTML = `
-  <div class="nav">
-    <button data-t="inicio" class="active">Inicio</button>
-    <button data-t="contenidos">Contenidos</button>
-    <button data-t="articulos">Artículos</button>
-    <button data-t="tests">Tests</button>
-    <button data-t="olimpiadas">Olimpiadas</button>
-    <button data-t="puntos">Puntos y Canjes</button>
-    <button data-t="notas">Notas</button>
-    <button data-t="notif">Notificaciones</button>
-    <button id="logout">Salir</button>
-  </div><div id="spanel"></div>`;
-  document.querySelectorAll('.nav button[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadStudentTab(b.dataset.t);});
+  const nav = [
+    {id:'inicio', icon:'🏠', label:'Inicio'},
+    {id:'contenidos', icon:'📚', label:'Contenidos'},
+    {id:'articulos', icon:'📝', label:'Artículos'},
+    {id:'tests', icon:'🧪', label:'Tests'},
+    {id:'olimpiadas', icon:'🏆', label:'Olimpiadas'},
+    {id:'puntos', icon:'⭐', label:'Puntos y Canjes'},
+    {id:'notas', icon:'📊', label:'Notas'},
+    {id:'notif', icon:'🔔', label:'Notificaciones'}
+  ];
+  app.innerHTML = shell(nav, 'inicio', 'spanel');
+  document.querySelectorAll('.sidebar button[data-t]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.sidebar button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    loadStudentTab(b.dataset.t);
+  });
   document.getElementById('logout').onclick=()=>{clearSession();route();};
+  document.getElementById('toggleSidebar').onclick=()=>document.getElementById('sidebar').classList.toggle('collapsed');
+  document.getElementById('avatar').textContent = s.name.charAt(0).toUpperCase();
+  document.getElementById('uname').textContent = s.name;
+  document.getElementById('uinfo').textContent = 'Alumno';
+  const {data:pts} = await sb.from('points_ledger').select('delta').eq('student_id', s.id);
+  const total = (pts||[]).reduce((a,b)=>a+b.delta,0);
+  document.getElementById('pointsPill').textContent = total + ' pts';
   loadStudentTab('inicio');
 }
 
@@ -26,34 +36,38 @@ async function loadStudentTab(tab){
     const {data:pts} = await sb.from('points_ledger').select('delta').eq('student_id', s.id);
     const total = (pts||[]).reduce((a,b)=>a+b.delta,0);
     const {data:notifs} = await sb.from('notifications').select('*').eq('student_id', s.id).order('created_at',{ascending:false}).limit(5);
-    p.innerHTML = `<div class="card"><h2>Hola, ${s.name}</h2><p>Curso: <b>${course?course.name:'—'}</b></p>
+    p.innerHTML = `<div class="card"><h2>Hola, ${s.name} 👋</h2><p>Curso: <b>${course?course.name:'—'}</b></p>
       <div class="grid"><div class="stat"><b>${total}</b><br>Puntos</div></div></div>
       <div class="card"><h3>Últimas notificaciones</h3>${(notifs||[]).map(n=>`<p>• ${n.text}</p>`).join('')||'<p>Sin notificaciones.</p>'}</div>`;
   }
   if(tab==='contenidos'){
     const {data} = await sb.from('contents').select('*').eq('course_id', s.course_id).eq('released', true).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Contenidos liberados</h2>${(data||[]).map(c=>`<div class="card"><h3>${c.title}</h3><div class="latex">${c.body}</div></div>`).join('')||'<p>No hay contenidos aún.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>📚 Contenidos del curso</h2>
+      ${(data||[]).map(c=>`<div class="lms-item" onclick="this.classList.toggle('open')">
+        <div class="title">📘 ${c.title}</div>
+        <div class="body latex">${c.body}</div>
+      </div>`).join('')||'<p>No hay contenidos aún.</p>'}</div>`;
     renderLatex(p);
   }
   if(tab==='articulos'){
     const {data} = await sb.from('articles').select('*').eq('released', true).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Artículos</h2>${(data||[]).map(a=>`<div class="card"><h3>${a.title}</h3><div class="latex">${a.body}</div></div>`).join('')||'<p>No hay artículos.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>📝 Artículos</h2>${(data||[]).map(a=>`<div class="lms-item" onclick="this.classList.toggle('open')"><div class="title">📄 ${a.title}</div><div class="body latex">${a.body}</div></div>`).join('')||'<p>No hay artículos.</p>'}</div>`;
     renderLatex(p);
   }
   if(tab==='tests'){
     const {data} = await sb.from('tests').select('*').eq('type','normal').eq('published',true).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Tests</h2>${(data||[]).map(t=>`<div class="card"><h3>${t.title}</h3><button onclick="startTest('${t.id}')">Hacer test</button></div>`).join('')||'<p>No hay tests.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>🧪 Tests</h2>${(data||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div><button onclick="startTest('${t.id}')">Hacer test</button></div>`).join('')||'<p>No hay tests.</p>'}</div>`;
   }
   if(tab==='olimpiadas'){
     const {data} = await sb.from('tests').select('*').eq('type','olimpiada').eq('published',true).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Tests de Olimpiada</h2><p>Solo los 5 primeros en completar obtienen puntos.</p>${(data||[]).map(t=>`<div class="card"><h3>${t.title}</h3><p>Estado: ${t.authorized?'<span class="badge ok">Autorizado</span>':'<span class="badge warn">Pendiente de autorización</span>'}</p><button onclick="startTest('${t.id}')" ${t.authorized?'':'disabled'}>Entrar</button></div>`).join('')||'<p>No hay olimpiadas.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>🏆 Tests de Olimpiada</h2><p>Solo los 5 primeros en completar obtienen puntos.</p>${(data||[]).map(t=>`<div class="lms-item"><div class="title">🏆 ${t.title}</div><p>Estado: ${t.authorized?'<span class="badge ok">Autorizado</span>':'<span class="badge warn">Pendiente de autorización</span>'}</p><button onclick="startTest('${t.id}')" ${t.authorized?'':'disabled'}>Entrar</button></div>`).join('')||'<p>No hay olimpiadas.</p>'}</div>`;
   }
   if(tab==='puntos'){
     const {data:ledger} = await sb.from('points_ledger').select('*').eq('student_id', s.id).order('created_at',{ascending:false});
     const {data:rewards} = await sb.from('rewards').select('*').eq('active',true);
     const {data:redemptions} = await sb.from('redemptions').select('*, rewards(name,type)').eq('student_id', s.id).order('created_at',{ascending:false});
     const total = (ledger||[]).reduce((a,b)=>a+b.delta,0);
-    p.innerHTML = `<div class="card"><h2>Puntos: ${total}</h2><h3>Canjear</h3><div class="grid">${(rewards||[]).map(r=>`<div class="card"><b>${r.name}</b><p>${r.type==='skin'?'Skin (se aplica solo)':'Beneficio (requiere permiso)'}</p><p>Coste: ${r.cost} pts</p><button onclick="redeem('${r.id}')" ${total>=r.cost?'':'disabled'}>Canjear</button></div>`).join('')}</div></div>
+    p.innerHTML = `<div class="card"><h2>⭐ Puntos: ${total}</h2><h3>Canjear</h3><div class="grid">${(rewards||[]).map(r=>`<div class="card"><b>${r.name}</b><p>${r.type==='skin'?'Skin (se aplica solo)':'Beneficio (requiere permiso)'}</p><p>Coste: ${r.cost} pts</p><button onclick="redeem('${r.id}')" ${total>=r.cost?'':'disabled'}>Canjear</button></div>`).join('')}</div></div>
     <div class="card"><h3>Mis canjes</h3>${(redemptions||[]).map(r=>`<p>${r.rewards?r.rewards.name:''} — <span class="badge ${r.status==='aprobado'?'ok':r.status==='rechazado'?'danger':'warn'}">${r.status}</span></p>`).join('')||'<p>Sin canjes.</p>'}</div>
     <div class="card"><h3>Historial de puntos</h3>${(ledger||[]).map(l=>`<p>${l.delta>0?'+':''}${l.delta} — ${l.reason}</p>`).join('')||'<p>Sin movimientos.</p>'}</div>`;
   }
@@ -65,13 +79,13 @@ async function loadStudentTab(tab){
     (grades||[]).forEach(g=>{weighted += Number(g.score)*Number(g.weight); wsum += Number(g.weight);});
     const base = wsum? weighted/wsum : 0;
     const final = Math.max(0, base - deduction);
-    p.innerHTML = `<div class="card"><h2>Notas</h2><p>Nota base: <b>${fmt(base)}</b></p><p>Deducción por actitud: <b>-${fmt(deduction)}</b></p><p>Nota final: <b>${fmt(final)}</b></p>
+    p.innerHTML = `<div class="card"><h2>📊 Notas</h2><p>Nota base: <b>${fmt(base)}</b></p><p>Deducción por actitud: <b>-${fmt(deduction)}</b></p><p>Nota final: <b>${fmt(final)}</b></p>
     <h3>Criterios</h3><table><tr><th>Criterio</th><th>Nota</th><th>Peso</th></tr>${(grades||[]).map(g=>`<tr><td>${g.criterion}</td><td>${g.score}</td><td>${g.weight}</td></tr>`).join('')}</table>
     <h3>Actitud</h3>${(disc||[]).map(d=>`<p>${d.type} — deducción ${d.deduction} — ${d.reason||''}</p>`).join('')||'<p>Sin incidencias.</p>'}</div>`;
   }
   if(tab==='notif'){
     const {data} = await sb.from('notifications').select('*').eq('student_id', s.id).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Notificaciones</h2>${(data||[]).map(n=>`<div class="card"><p>${n.text}</p><small>${new Date(n.created_at).toLocaleString()}</small></div>`).join('')||'<p>Sin notificaciones.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>🔔 Notificaciones</h2>${(data||[]).map(n=>`<div class="lms-item"><div class="title">🔔 ${n.text}</div><small>${new Date(n.created_at).toLocaleString()}</small></div>`).join('')||'<p>Sin notificaciones.</p>'}</div>`;
   }
 }
 

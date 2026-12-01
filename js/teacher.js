@@ -1,21 +1,29 @@
 async function teacherPanel(){
   const app = document.getElementById('app');
-  app.innerHTML = `
-  <div class="nav">
-    <button data-t="alumnos" class="active">Alumnos</button>
-    <button data-t="cursos">Cursos</button>
-    <button data-t="contenidos">Contenidos</button>
-    <button data-t="articulos">Artículos</button>
-    <button data-t="tests">Tests</button>
-    <button data-t="exams">Exámenes</button>
-    <button data-t="notas">Notas</button>
-    <button data-t="actitud">Actitud</button>
-    <button data-t="canjes">Canjes</button>
-    <button data-t="recuperacion">Recuperación</button>
-    <button id="logout">Salir</button>
-  </div><div id="tpanel"></div>`;
-  document.querySelectorAll('.nav button[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadTeacherTab(b.dataset.t);});
+  const nav = [
+    {id:'alumnos', icon:'👥', label:'Alumnos'},
+    {id:'cursos', icon:'🏫', label:'Cursos'},
+    {id:'contenidos', icon:'📚', label:'Contenidos'},
+    {id:'articulos', icon:'📝', label:'Artículos'},
+    {id:'tests', icon:'🧪', label:'Tests'},
+    {id:'exams', icon:'📄', label:'Exámenes'},
+    {id:'notas', icon:'📊', label:'Notas'},
+    {id:'actitud', icon:'⚠️', label:'Actitud'},
+    {id:'canjes', icon:'🎁', label:'Canjes'},
+    {id:'recuperacion', icon:'🔑', label:'Recuperación'}
+  ];
+  app.innerHTML = shell(nav, 'alumnos', 'tpanel');
+  document.querySelectorAll('.sidebar button[data-t]').forEach(b=>b.onclick=()=>{
+    document.querySelectorAll('.sidebar button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    loadTeacherTab(b.dataset.t);
+  });
   document.getElementById('logout').onclick=()=>{clearSession();route();};
+  document.getElementById('toggleSidebar').onclick=()=>document.getElementById('sidebar').classList.toggle('collapsed');
+  document.getElementById('avatar').textContent = 'P';
+  document.getElementById('uname').textContent = 'Profesor';
+  document.getElementById('uinfo').textContent = 'Panel docente';
+  document.getElementById('pointsPill').style.display='none';
   loadTeacherTab('alumnos');
 }
 
@@ -23,12 +31,12 @@ async function loadTeacherTab(tab){
   const p = document.getElementById('tpanel');
   if(tab==='cursos'){
     const {data} = await sb.from('courses').select('*');
-    p.innerHTML = `<div class="card"><h2>Cursos</h2><input id="cname" placeholder="Nombre del curso"><button onclick="addCourse()">Crear curso</button><table><tr><th>Nombre</th></tr>${(data||[]).map(c=>`<tr><td>${c.name}</td></tr>`).join('')}</table></div>`;
+    p.innerHTML = `<div class="card"><h2>🏫 Cursos</h2><input id="cname" placeholder="Nombre del curso"><button onclick="addCourse()">Crear curso</button><table><tr><th>Nombre</th></tr>${(data||[]).map(c=>`<tr><td>${c.name}</td></tr>`).join('')}</table></div>`;
   }
   if(tab==='alumnos'){
     const {data:students} = await sb.from('students').select('*').order('created_at',{ascending:false});
     const {data:courses} = await sb.from('courses').select('*');
-    p.innerHTML = `<div class="card"><h2>Crear alumno</h2>
+    p.innerHTML = `<div class="card"><h2>👥 Crear alumno</h2>
       <input id="sname" placeholder="Nombre"><input id="scode" placeholder="Código (ej. A001)">
       <select id="scourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
       <button onclick="addStudent()">Crear alumno</button>
@@ -41,34 +49,35 @@ async function loadTeacherTab(tab){
   if(tab==='contenidos'){
     const {data:courses} = await sb.from('courses').select('*');
     const {data:contents} = await sb.from('contents').select('*').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Nuevo contenido</h2>
+    p.innerHTML = `<div class="card"><h2>📚 Nuevo contenido</h2>
       <input id="ctitle" placeholder="Título">
       <select id="ccourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
       <textarea id="cbody" placeholder="Contenido (soporta LaTeX con $...$)"></textarea>
       <label><input type="checkbox" id="creleased"> Liberado</label>
       <input type="file" id="cfile">
       <button onclick="addContent()">Guardar</button></div>
-    <div class="card"><h2>Contenidos</h2>${(contents||[]).map(c=>`<div class="card"><b>${c.title}</b> <span class="badge ${c.released?'ok':'warn'}">${c.released?'Liberado':'Oculto'}</span>
-      <button class="small" onclick="toggleContent('${c.id}',${c.released})">${c.released?'Ocultar':'Liberar'}</button>
-      <button class="small danger" onclick="delContent('${c.id}')">Borrar</button>
-      <div class="latex">${c.body}</div></div>`).join('')}</div>`;
+    <div class="card"><h2>Contenidos</h2>${(contents||[]).map(c=>`<div class="lms-item" onclick="this.classList.toggle('open')"><div class="title">📘 ${c.title}</div>
+      <span class="badge ${c.released?'ok':'warn'}">${c.released?'Liberado':'Oculto'}</span>
+      <button class="small" onclick="event.stopPropagation();toggleContent('${c.id}',${c.released})">${c.released?'Ocultar':'Liberar'}</button>
+      <button class="small danger" onclick="event.stopPropagation();delContent('${c.id}')">Borrar</button>
+      <div class="body latex">${c.body}</div></div>`).join('')}</div>`;
     renderLatex(p);
   }
   if(tab==='articulos'){
     const {data:articles} = await sb.from('articles').select('*').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Nuevo artículo</h2><input id="atitle" placeholder="Título"><textarea id="abody" placeholder="Contenido LaTeX"></textarea><label><input type="checkbox" id="areleased"> Liberado</label><button onclick="addArticle()">Guardar</button></div>
-    <div class="card"><h2>Artículos</h2>${(articles||[]).map(a=>`<div class="card"><b>${a.title}</b> <span class="badge ${a.released?'ok':'warn'}">${a.released?'Liberado':'Oculto'}</span><button class="small" onclick="toggleArticle('${a.id}',${a.released})">${a.released?'Ocultar':'Liberar'}</button><button class="small danger" onclick="delArticle('${a.id}')">Borrar</button><div class="latex">${a.body}</div></div>`).join('')}</div>`;
+    p.innerHTML = `<div class="card"><h2>📝 Nuevo artículo</h2><input id="atitle" placeholder="Título"><textarea id="abody" placeholder="Contenido LaTeX"></textarea><label><input type="checkbox" id="areleased"> Liberado</label><button onclick="addArticle()">Guardar</button></div>
+    <div class="card"><h2>Artículos</h2>${(articles||[]).map(a=>`<div class="lms-item" onclick="this.classList.toggle('open')"><div class="title">📄 ${a.title}</div> <span class="badge ${a.released?'ok':'warn'}">${a.released?'Liberado':'Oculto'}</span><button class="small" onclick="event.stopPropagation();toggleArticle('${a.id}',${a.released})">${a.released?'Ocultar':'Liberar'}</button><button class="small danger" onclick="event.stopPropagation();delArticle('${a.id}')">Borrar</button><div class="body latex">${a.body}</div></div>`).join('')}</div>`;
     renderLatex(p);
   }
   if(tab==='tests'){
     const {data:tests} = await sb.from('tests').select('*').order('created_at',{ascending:false});
     const {data:courses} = await sb.from('courses').select('*');
-    p.innerHTML = `<div class="card"><h2>Nuevo test</h2>
+    p.innerHTML = `<div class="card"><h2>🧪 Nuevo test</h2>
       <input id="ttitle" placeholder="Título">
       <select id="ttype"><option value="normal">Test normal</option><option value="olimpiada">Olimpiada</option></select>
       <select id="tcourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
       <button onclick="addTest()">Crear test</button></div>
-    <div class="card"><h2>Tests</h2>${(tests||[]).map(t=>`<div class="card"><b>${t.title}</b> <span class="badge">${t.type}</span>
+    <div class="card"><h2>Tests</h2>${(tests||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div> <span class="badge">${t.type}</span>
       <span class="badge ${t.published?'ok':'warn'}">${t.published?'Publicado':'Borrador'}</span>
       <span class="badge ${t.authorized?'ok':'danger'}">${t.authorized?'Autorizado':'Sin autorizar'}</span>
       <button class="small" onclick="toggleTest('${t.id}','published',${t.published})">${t.published?'Despublicar':'Publicar'}</button>
@@ -79,18 +88,18 @@ async function loadTeacherTab(tab){
   if(tab==='exams'){
     const {data:exams} = await sb.from('exams').select('*').order('created_at',{ascending:false});
     const {data:courses} = await sb.from('courses').select('*');
-    p.innerHTML = `<div class="card"><h2>Nuevo examen</h2><input id="etitle" placeholder="Título">
+    p.innerHTML = `<div class="card"><h2>📄 Nuevo examen</h2><input id="etitle" placeholder="Título">
       <select id="ecourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
       <input id="ecode" placeholder="Código de acceso (6-8 números)">
       <button onclick="addExam()">Crear examen</button></div>
-    <div class="card"><h2>Exámenes</h2>${(exams||[]).map(e=>`<div class="card"><b>${e.title}</b> <span class="badge">Código: ${e.access_code}</span>
+    <div class="card"><h2>Exámenes</h2>${(exams||[]).map(e=>`<div class="lms-item"><div class="title">📄 ${e.title}</div> <span class="badge">Código: ${e.access_code}</span>
       <button class="small" onclick="manageExam('${e.id}')">Gestionar</button>
       <button class="small danger" onclick="delExam('${e.id}')">Borrar</button></div>`).join('')}</div>`;
   }
   if(tab==='notas'){
     const {data:students} = await sb.from('students').select('*');
     const {data:grades} = await sb.from('grades').select('*');
-    p.innerHTML = `<div class="card"><h2>Añadir criterio de nota</h2>
+    p.innerHTML = `<div class="card"><h2>📊 Añadir criterio de nota</h2>
       <select id="gstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
       <input id="gcrit" placeholder="Criterio"><input id="gscore" type="number" step="0.1" placeholder="Nota">
       <input id="gweight" type="number" step="0.1" placeholder="Peso"><button onclick="addGrade()">Guardar nota</button></div>
@@ -100,7 +109,7 @@ async function loadTeacherTab(tab){
   if(tab==='actitud'){
     const {data:students} = await sb.from('students').select('*');
     const {data:disc} = await sb.from('discipline').select('*').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Registrar incidencia</h2>
+    p.innerHTML = `<div class="card"><h2>⚠️ Registrar incidencia</h2>
       <select id="dstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
       <select id="dtype"><option value="falta">Falta de respeto</option><option value="expulsion">Expulsión</option></select>
       <select id="dded"><option value="0.1">-0.1</option><option value="0.2">-0.2</option><option value="0.3">-0.3</option></select>
@@ -111,20 +120,20 @@ async function loadTeacherTab(tab){
   if(tab==='canjes'){
     const {data:rewards} = await sb.from('rewards').select('*').order('created_at',{ascending:false});
     const {data:redemptions} = await sb.from('redemptions').select('*, students(name), rewards(name,type)').eq('status','pendiente').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Crear canje (skin o beneficio)</h2>
+    p.innerHTML = `<div class="card"><h2>🎁 Crear canje (skin o beneficio)</h2>
       <input id="rwname" placeholder="Nombre del canje">
       <select id="rwtype"><option value="skin">Skin</option><option value="benefit">Beneficio</option></select>
       <input id="rwcost" type="number" placeholder="Coste en puntos">
       <button onclick="addReward()">Crear canje</button></div>
-    <div class="card"><h2>Canjes disponibles</h2>${(rewards||[]).map(r=>`<div class="card"><b>${r.name}</b> — ${r.type} — ${r.cost} pts
+    <div class="card"><h2>Canjes disponibles</h2>${(rewards||[]).map(r=>`<div class="lms-item"><div class="title">🎁 ${r.name}</div> — ${r.type} — ${r.cost} pts
       <button class="small danger" onclick="delReward('${r.id}')">Borrar</button></div>`).join('')||'<p>No hay canjes creados.</p>'}</div>
-    <div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="card"><b>${r.students?r.students.name:''}</b> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
+    <div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="lms-item"><div class="title">⏳ ${r.students?r.students.name:''}</div> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
       <button class="small ok" onclick="resolveRedemption('${r.id}','aprobado')">Aprobar</button>
       <button class="small danger" onclick="resolveRedemption('${r.id}','rechazado')">Rechazar</button></div>`).join('')||'<p>No hay canjes pendientes.</p>'}</div>`;
   }
   if(tab==='recuperacion'){
     const {data:reqs} = await sb.from('recovery_requests').select('*').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Autorizar recuperación de contraseña</h2>
+    p.innerHTML = `<div class="card"><h2>🔑 Autorizar recuperación de contraseña</h2>
       <input id="rcode" placeholder="Código del alumno"><button class="warn" onclick="createRecovery()">Autorizar recuperación</button>
       <p>El alumno deberá ir a RECUPERAR en la pantalla inicial, poner su código y una nueva contraseña.</p></div>
     <div class="card"><h2>Solicitudes</h2><table><tr><th>Código</th><th>Autorizada</th><th>Usada</th><th></th></tr>
@@ -184,7 +193,7 @@ async function manageTest(id){
     <input id="qcorrect" type="number" placeholder="Índice correcta (0,1,2...)">
     <input id="qpoints" type="number" placeholder="Puntos">
     <button onclick="addQuestion('${id}')">Añadir pregunta</button></div>
-  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="card"><b>${i+1}. ${q.prompt}</b><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
   <button onclick="loadTeacherTab('tests')">Volver</button>`;
   renderLatex(p);
 }
@@ -223,7 +232,7 @@ async function manageExam(id){
     <input id="eopts" placeholder="Opciones separadas por |">
     <input id="ecorrect" type="number" placeholder="Índice correcta"><input id="epoints" type="number" placeholder="Puntos">
     <button onclick="addExamQuestion('${id}')">Añadir</button></div>
-  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="card"><b>${i+1}. ${q.prompt}</b><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
   <div class="card"><h2>Conectados</h2><div class="grid">${(sessions||[]).map(s=>`<div class="card"><b>${s.students?s.students.name:''}</b><p>${s.students?s.students.code:''}</p><p>${s.authorized?'Autorizado':'Pendiente'}</p></div>`).join('')}</div></div>
   <div class="card"><h2>Respuestas y notas</h2><table><tr><th>Alumno</th><th>Auto</th><th>Final</th><th>Provisional</th><th>Acciones</th></tr>
   ${(responses||[]).map(r=>`<tr><td>${r.students?r.students.name:''}</td><td>${r.auto_score}</td><td><input id="fs${r.id}" type="number" value="${r.final_score??''}" style="width:70px"></td><td>${r.provisional?'Sí':'No'}</td>
