@@ -32,8 +32,14 @@
 3. Crea alumnos (nombre, código, curso, foto opcional).
 4. Crea contenidos, artículos, tests, olimpiadas y exámenes.
 5. Crea canjes: si es una skin, sube una foto; al aprobarse el canje, esa foto se pone como foto de perfil del alumno.
+6. En la pestaña Puntos puedes dar o quitar puntos a mano con un motivo.
 
-## 7. Seguridad
+## 7. Notas
+- En la pestaña Notas selecciona curso y alumno.
+- Verás los criterios como columnas con su peso en % y la nota editable.
+- Puedes añadir criterios nuevos y guardar cambios.
+
+## 8. Seguridad
 - Este MVP usa políticas RLS permisivas para funcionar sin backend propio.
 - Para producción real, protege las operaciones de profesor con Edge Functions + service role key.
 - No compartas la service_role key en el frontend.

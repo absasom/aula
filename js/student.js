@@ -1,7 +1,6 @@
 async function studentPanel(){
   const s = getSession();
   const app = document.getElementById('app');
-  // Refrescar datos del alumno (incluida la foto) desde la BD
   const {data:fresh, error:fErr} = await sb.from('students').select('*').eq('id', s.id).single();
   if(!fErr && fresh){
     s.avatar_url = fresh.avatar_url;

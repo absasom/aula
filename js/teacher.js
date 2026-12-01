@@ -8,6 +8,7 @@ async function teacherPanel(){
     {id:'tests', icon:'🧪', label:'Tests'},
     {id:'olimpiadas', icon:'🏆', label:'Olimpiadas'},
     {id:'exams', icon:'📄', label:'Exámenes'},
+    {id:'puntos', icon:'⭐', label:'Puntos'},
     {id:'notas', icon:'📊', label:'Notas'},
     {id:'actitud', icon:'⚠️', label:'Actitud'},
     {id:'canjes', icon:'🎁', label:'Canjes'},
@@ -120,15 +121,27 @@ async function loadTeacherTab(tab){
       <button class="small" onclick="manageExam('${e.id}')">Gestionar</button>
       <button class="small danger" onclick="delExam('${e.id}')">Borrar</button></div>`).join('')}</div>`;
   }
+  if(tab==='puntos'){
+    const {data:students} = await sb.from('students').select('*').order('created_at',{ascending:false});
+    const {data:ledger} = await sb.from('points_ledger').select('*, students(name,code)').order('created_at',{ascending:false}).limit(50);
+    p.innerHTML = `<div class="card"><h2>⭐ Dar o quitar puntos</h2>
+      <select id="pstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
+      <input id="pdelta" type="number" placeholder="Puntos (positivo para dar, negativo para quitar)">
+      <input id="preason" placeholder="Motivo">
+      <button class="ok" onclick="addPoints()">Aplicar</button></div>
+    <div class="card"><h2>Últimos movimientos</h2><table><tr><th>Alumno</th><th>Puntos</th><th>Motivo</th><th>Fecha</th></tr>
+    ${(ledger||[]).map(l=>`<tr><td>${l.students?l.students.name:''}</td><td>${l.delta>0?'+':''}${l.delta}</td><td>${l.reason||''}</td><td>${new Date(l.created_at).toLocaleString()}</td></tr>`).join('')}</table></div>`;
+  }
   if(tab==='notas'){
+    const {data:courses} = await sb.from('courses').select('*');
     const {data:students} = await sb.from('students').select('*');
     const {data:grades} = await sb.from('grades').select('*');
-    p.innerHTML = `<div class="card"><h2>📊 Añadir criterio de nota</h2>
-      <select id="gstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
-      <input id="gcrit" placeholder="Criterio"><input id="gscore" type="number" step="0.1" placeholder="Nota">
-      <input id="gweight" type="number" step="0.1" placeholder="Peso"><button onclick="addGrade()">Guardar nota</button></div>
-    <div class="card"><h2>Notas registradas</h2><table><tr><th>Alumno</th><th>Criterio</th><th>Nota</th><th>Peso</th><th></th></tr>
-    ${(grades||[]).map(g=>{const st=(students||[]).find(s=>s.id===g.student_id);return `<tr><td>${st?st.name:''}</td><td>${g.criterion}</td><td>${g.score}</td><td>${g.weight}</td><td><button class="small danger" onclick="delGrade('${g.id}')">Borrar</button></td></tr>`;}).join('')}</table></div>`;
+    p.innerHTML = `<div class="card"><h2>📊 Notas por alumno</h2>
+      <select id="ncourse" onchange="loadNotasAlumno()"><option value="">Selecciona curso</option>${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <select id="nstudent" onchange="loadNotasAlumno()"><option value="">Selecciona alumno</option></select>
+      <div id="notasAlumno"></div></div>`;
+    window._grades = grades;
+    window._students = students;
   }
   if(tab==='actitud'){
     const {data:students} = await sb.from('students').select('*');
@@ -169,9 +182,59 @@ async function loadTeacherTab(tab){
   }
 }
 
-function toggleRwFields(){
-  const t=document.getElementById('rwtype').value;
-  document.getElementById('rwskinfields').classList.toggle('hidden', t!=='skin');
+async function loadNotasAlumno(){
+  const courseId = document.getElementById('ncourse').value;
+  const sel = document.getElementById('nstudent');
+  const students = (window._students||[]).filter(s=>s.course_id===courseId);
+  sel.innerHTML = `<option value="">Selecciona alumno</option>` + students.map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('');
+  const div = document.getElementById('notasAlumno');
+  div.innerHTML = '';
+  const studentId = sel.value;
+  if(!studentId) return;
+  const grades = (window._grades||[]).filter(g=>g.student_id===studentId);
+  const criteria = [...new Set(grades.map(g=>g.criterion))];
+  const totalWeight = grades.reduce((a,b)=>a+Number(b.weight),0);
+  let html = `<div class="card"><h3>${(window._students||[]).find(s=>s.id===studentId).name}</h3>`;
+  html += `<table><tr><th>Criterio</th><th>Peso %</th><th>Nota</th><th></th></tr>`;
+  grades.forEach(g=>{
+    const pct = totalWeight? (Number(g.weight)/totalWeight*100).toFixed(1) : 0;
+    html += `<tr><td>${g.criterion}</td><td>${pct}%</td><td><input id="g${g.id}" type="number" step="0.1" value="${g.score}" style="width:80px"></td><td><button class="small danger" onclick="delGrade('${g.id}')">Borrar</button></td></tr>`;
+  });
+  html += `</table>`;
+  html += `<h4>Añadir criterio</h4><input id="newcrit" placeholder="Criterio"><input id="newweight" type="number" step="0.1" placeholder="Peso"><input id="newscore" type="number" step="0.1" placeholder="Nota"><button onclick="addGradeTo('${studentId}')">Añadir</button>`;
+  html += `<button class="ok" onclick="saveGrades('${studentId}')">Guardar cambios</button></div>`;
+  div.innerHTML = html;
+}
+async function saveGrades(studentId){
+  const grades = (window._grades||[]).filter(g=>g.student_id===studentId);
+  for(const g of grades){
+    const v = parseFloat(document.getElementById('g'+g.id).value);
+    if(!isNaN(v)){
+      await sb.from('grades').update({score:v}).eq('id', g.id);
+      await sb.from('notifications').insert({student_id:studentId, text:'Tu nota de '+g.criterion+' ha cambiado a '+v});
+    }
+  }
+  toast('Notas guardadas','ok');
+  loadTeacherTab('notas');
+  // recargar filtro
+  setTimeout(()=>{ document.getElementById('ncourse').value = (window._students||[]).find(s=>s.id===studentId).course_id; loadNotasAlumno(); document.getElementById('nstudent').value = studentId; loadNotasAlumno(); }, 100);
+}
+async function addGradeTo(studentId){
+  const criterion=document.getElementById('newcrit').value, weight=parseFloat(document.getElementById('newweight').value)||1, score=parseFloat(document.getElementById('newscore').value)||0;
+  if(!criterion) return toast('Pon un criterio','err');
+  await sb.from('grades').insert({student_id:studentId, criterion, score, weight});
+  await sb.from('notifications').insert({student_id:studentId, text:'Nueva nota: '+criterion+' = '+score});
+  toast('Criterio añadido','ok');
+  loadTeacherTab('notas');
+  setTimeout(()=>{ document.getElementById('ncourse').value = (window._students||[]).find(s=>s.id===studentId).course_id; loadNotasAlumno(); document.getElementById('nstudent').value = studentId; loadNotasAlumno(); }, 100);
+}
+async function addPoints(){
+  const student=document.getElementById('pstudent').value, delta=parseInt(document.getElementById('pdelta').value), reason=document.getElementById('preason').value;
+  if(isNaN(delta)||delta===0) return toast('Pon puntos (positivos o negativos)','err');
+  await sb.from('points_ledger').insert({student_id:student, delta, reason:reason||'Ajuste manual'});
+  await sb.from('notifications').insert({student_id:student, text:(delta>0?'Has ganado ':'Has perdido ')+Math.abs(delta)+' puntos. Motivo: '+(reason||'Ajuste manual')});
+  toast('Puntos actualizados','ok');
+  loadTeacherTab('puntos');
 }
 async function addCourse(){ const n=document.getElementById('cname').value; if(!n) return; await sb.from('courses').insert({name:n}); toast('Curso creado','ok'); loadTeacherTab('cursos'); }
 async function addStudent(){
@@ -353,12 +416,6 @@ async function setFinalScore(rid){
   toast('Nota actualizada','ok');
 }
 async function delResponse(rid, examId){ await sb.from('exam_responses').delete().eq('id',rid); manageExam(examId); }
-async function addGrade(){
-  const student=document.getElementById('gstudent').value, criterion=document.getElementById('gcrit').value, score=parseFloat(document.getElementById('gscore').value), weight=parseFloat(document.getElementById('gweight').value);
-  await sb.from('grades').insert({student_id:student, criterion, score, weight});
-  await sb.from('notifications').insert({student_id:student, text:'Nueva nota: '+criterion+' = '+score});
-  loadTeacherTab('notas');
-}
 async function delGrade(id){ await sb.from('grades').delete().eq('id',id); loadTeacherTab('notas'); }
 async function addDiscipline(){
   const student=document.getElementById('dstudent').value, type=document.getElementById('dtype').value, deduction=parseFloat(document.getElementById('dded').value), reason=document.getElementById('dreason').value;
