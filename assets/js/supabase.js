@@ -9,8 +9,8 @@
 
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-const SUPABASE_URL = "PEGA_AQUI_TU_PROJECT_URL";
-const SUPABASE_PUBLISHABLE_KEY = "PEGA_AQUI_TU_PUBLISHABLE_KEY";
+const SUPABASE_URL = "https://xgcawqdprrugvrsydevo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_MdeI4NmeS1b3q65EvvsIrQ_J3TIw1o5";
 
 export const isSupabaseConfigured =
     SUPABASE_URL.startsWith("https://") &&
