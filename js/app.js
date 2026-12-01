@@ -6,6 +6,14 @@ function route(){
     examPage(examId);
     return;
   }
+  if(hash==='#/registro'){
+    app.innerHTML = `<div class="card login-box"><h2>Registro de alumno</h2>
+      <input id="regcode" placeholder="Código de alumno (te lo dio el profesor)">
+      <input id="regpass" type="password" placeholder="Elige tu contraseña (mín 6)">
+      <button onclick="doRegister()">Crear contraseña</button>
+      <button onclick="location.hash='#/login'">Volver</button></div>`;
+    return;
+  }
   if(hash==='#/recuperar'){
     app.innerHTML = `<div class="card login-box"><h2>Recuperar contraseña</h2>
       <input id="rcode" placeholder="Código de alumno">
@@ -23,12 +31,11 @@ function route(){
   }
   if(hash==='#/alumno' && getSession() && getSession().role==='student'){ studentPanel(); return; }
   if(hash==='#/profesor-panel' && getSession() && getSession().role==='teacher'){ teacherPanel(); return; }
-  // login principal
   app.innerHTML = `<div class="card login-box center"><h1>Plataforma del Curso</h1>
-    <input id="lcode" placeholder="Código de alumno">
     <input id="lpass" type="password" placeholder="Contraseña">
     <button onclick="doStudentLogin()">Entrar</button>
     <br><br>
+    <button class="ok" onclick="location.hash='#/registro'">REGISTRO</button>
     <button class="warn" onclick="location.hash='#/recuperar'">RECUPERAR</button>
     <button class="danger" onclick="location.hash='#/profesor'">ACCESO DEL PROFESOR</button>
   </div>`;
@@ -36,14 +43,15 @@ function route(){
 
 async function doStudentLogin(){
   try{
-    const code = document.getElementById('lcode').value;
     const pass = document.getElementById('lpass').value;
-    const st = await studentLogin(code, pass);
-    if(st.must_change_password){
-      location.hash = '#/recuperar';
-      toast('Debes cambiar la contraseña inicial. Pide autorización al profesor si no puedes.','warn');
-      return;
-    }
+    await studentLogin(pass);
+    location.hash = '#/alumno';
+  }catch(e){ toast(e.message,'err'); }
+}
+async function doRegister(){
+  try{
+    await registerStudent(document.getElementById('regcode').value, document.getElementById('regpass').value);
+    toast('Contraseña creada. Ya puedes iniciar sesión solo con ella.','ok');
     location.hash = '#/alumno';
   }catch(e){ toast(e.message,'err'); }
 }

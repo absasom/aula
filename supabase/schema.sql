@@ -1,6 +1,3 @@
--- Esquema completo para Supabase
--- Ejecutar en SQL Editor de Supabase
-
 create extension if not exists "pgcrypto";
 
 create table if not exists courses (
@@ -14,7 +11,7 @@ create table if not exists students (
   code text unique not null,
   name text not null,
   course_id uuid references courses(id),
-  password_hash text not null,
+  password_hash text,
   must_change_password boolean default true,
   active boolean default true,
   created_at timestamptz default now()
@@ -180,8 +177,6 @@ create table if not exists recovery_requests (
   created_at timestamptz default now()
 );
 
--- RLS: para que funcione directamente desde GitHub Pages con la anon key.
--- IMPORTANTE: estas políticas son permisivas (MVP). Para producción, usa Edge Functions + service role.
 alter table courses enable row level security;
 alter table students enable row level security;
 alter table app_config enable row level security;

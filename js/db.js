@@ -1,5 +1,4 @@
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
 async function sha256(text){
   const data = new TextEncoder().encode(text);
   const hash = await crypto.subtle.digest('SHA-256', data);

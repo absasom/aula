@@ -31,8 +31,8 @@ async function loadTeacherTab(tab){
     p.innerHTML = `<div class="card"><h2>Crear alumno</h2>
       <input id="sname" placeholder="Nombre"><input id="scode" placeholder="Código (ej. A001)">
       <select id="scourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
-      <input id="spass" placeholder="Contraseña inicial (mín 6)">
-      <button onclick="addStudent()">Crear alumno</button></div>
+      <button onclick="addStudent()">Crear alumno</button>
+      <p>El alumno se registrará él mismo con su código y elegirá su contraseña en REGISTRO.</p></div>
     <div class="card"><h2>Alumnos</h2><table><tr><th>Nombre</th><th>Código</th><th>Curso</th><th>Activo</th><th>Acciones</th></tr>
     ${(students||[]).map(s=>`<tr><td>${s.name}</td><td>${s.code}</td><td>${(courses||[]).find(c=>c.id===s.course_id)?(courses.find(c=>c.id===s.course_id).name):'—'}</td><td>${s.active?'Sí':'No'}</td>
     <td><button class="small danger" onclick="toggleStudent('${s.id}',${s.active})">${s.active?'Desactivar':'Activar'}</button>
@@ -109,8 +109,16 @@ async function loadTeacherTab(tab){
     ${(disc||[]).map(d=>{const st=(students||[]).find(s=>s.id===d.student_id);return `<tr><td>${st?st.name:''}</td><td>${d.type}</td><td>${d.deduction}</td><td>${d.reason||''}</td><td><button class="small danger" onclick="delDiscipline('${d.id}')">Borrar</button></td></tr>`;}).join('')}</table></div>`;
   }
   if(tab==='canjes'){
+    const {data:rewards} = await sb.from('rewards').select('*').order('created_at',{ascending:false});
     const {data:redemptions} = await sb.from('redemptions').select('*, students(name), rewards(name,type)').eq('status','pendiente').order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="card"><b>${r.students?r.students.name:''}</b> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
+    p.innerHTML = `<div class="card"><h2>Crear canje (skin o beneficio)</h2>
+      <input id="rwname" placeholder="Nombre del canje">
+      <select id="rwtype"><option value="skin">Skin</option><option value="benefit">Beneficio</option></select>
+      <input id="rwcost" type="number" placeholder="Coste en puntos">
+      <button onclick="addReward()">Crear canje</button></div>
+    <div class="card"><h2>Canjes disponibles</h2>${(rewards||[]).map(r=>`<div class="card"><b>${r.name}</b> — ${r.type} — ${r.cost} pts
+      <button class="small danger" onclick="delReward('${r.id}')">Borrar</button></div>`).join('')||'<p>No hay canjes creados.</p>'}</div>
+    <div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="card"><b>${r.students?r.students.name:''}</b> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
       <button class="small ok" onclick="resolveRedemption('${r.id}','aprobado')">Aprobar</button>
       <button class="small danger" onclick="resolveRedemption('${r.id}','rechazado')">Rechazar</button></div>`).join('')||'<p>No hay canjes pendientes.</p>'}</div>`;
   }
@@ -126,10 +134,9 @@ async function loadTeacherTab(tab){
 
 async function addCourse(){ const n=document.getElementById('cname').value; if(!n) return; await sb.from('courses').insert({name:n}); toast('Curso creado','ok'); loadTeacherTab('cursos'); }
 async function addStudent(){
-  const name=document.getElementById('sname').value, code=document.getElementById('scode').value, course=document.getElementById('scourse').value, pass=document.getElementById('spass').value;
-  if(!name||!code||!pass||pass.length<6) return toast('Rellena todos los campos (contraseña mín 6)','err');
-  const h = await hashPassword(pass);
-  const {error} = await sb.from('students').insert({name, code, course_id:course, password_hash:h, must_change_password:true});
+  const name=document.getElementById('sname').value, code=document.getElementById('scode').value, course=document.getElementById('scourse').value;
+  if(!name||!code) return toast('Rellena nombre y código','err');
+  const {error} = await sb.from('students').insert({name, code, course_id:course, must_change_password:true});
   if(error) return toast('Error: posible código duplicado','err');
   toast('Alumno creado','ok'); loadTeacherTab('alumnos');
 }
@@ -264,3 +271,10 @@ async function resolveRedemption(id, status){
   await sb.from('notifications').insert({student_id:r.student_id, text:'Canje '+r.rewards.name+': '+status});
   loadTeacherTab('canjes');
 }
+async function addReward(){
+  const name=document.getElementById('rwname').value, type=document.getElementById('rwtype').value, cost=parseInt(document.getElementById('rwcost').value)||0;
+  if(!name) return toast('Pon un nombre','err');
+  await sb.from('rewards').insert({name, type, cost});
+  toast('Canje creado','ok'); loadTeacherTab('canjes');
+}
+async function delReward(id){ await sb.from('rewards').delete().eq('id',id); loadTeacherTab('canjes'); }

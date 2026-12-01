@@ -11,7 +11,6 @@ async function enterExam(examId){
   const status = document.getElementById('examStatus');
   const {data:exam, error} = await sb.from('exams').select('*').eq('id',examId).single();
   if(error || !exam || exam.access_code !== code){ status.textContent='Código incorrecto'; return; }
-  // identificar alumno por sesión previa
   const s = getSession();
   if(!s || s.role!=='student'){ status.textContent='Debes iniciar sesión como alumno antes de abrir el enlace del examen.'; return; }
   let {data:session} = await sb.from('exam_sessions').select('*').eq('exam_id',examId).eq('student_id',s.id).maybeSingle();
@@ -32,7 +31,6 @@ async function startExamCamera(examId, student){
   try{
     const stream = await navigator.mediaDevices.getUserMedia({video:true});
     document.getElementById('cam').srcObject = stream;
-    // captura periódica para supervisión
     setInterval(async ()=>{
       const v = document.getElementById('cam');
       const c = document.createElement('canvas');
