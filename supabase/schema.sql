@@ -231,7 +231,6 @@ create policy "anon all" on discipline for all using (true) with check (true);
 create policy "anon all" on notifications for all using (true) with check (true);
 create policy "anon all" on recovery_requests for all using (true) with check (true);
 
--- Políticas de Storage para que se puedan subir y ver fotos
 create policy "Permitir subidas anon"
 on storage.objects
 for insert

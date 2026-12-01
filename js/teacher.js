@@ -182,9 +182,12 @@ async function addStudent(){
   if(error) return toast('Error: posible código duplicado','err');
   if(file){
     const path = 'avatars/'+code+'.jpg';
-    await sb.storage.from('archivos').upload(path, file, {upsert:true});
-    const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
-    await sb.from('students').update({avatar_url:url.publicUrl}).eq('id', data.id);
+    const {error:upErr} = await sb.storage.from('archivos').upload(path, file, {upsert:true});
+    if(upErr){ toast('Error al subir foto: '+upErr.message,'err'); }
+    else{
+      const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+      await sb.from('students').update({avatar_url:url.publicUrl}).eq('id', data.id);
+    }
   }
   toast('Alumno creado','ok'); loadTeacherTab('alumnos');
 }
@@ -193,9 +196,11 @@ async function uploadAvatar(id){
   if(!file) return toast('Elige una foto','err');
   const {data:s} = await sb.from('students').select('code').eq('id',id).single();
   const path = 'avatars/'+s.code+'.jpg';
-  await sb.storage.from('archivos').upload(path, file, {upsert:true});
+  const {error:upErr} = await sb.storage.from('archivos').upload(path, file, {upsert:true});
+  if(upErr){ toast('Error al subir foto: '+upErr.message,'err'); return; }
   const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
-  await sb.from('students').update({avatar_url:url.publicUrl}).eq('id',id);
+  const {error:dbErr} = await sb.from('students').update({avatar_url:url.publicUrl}).eq('id',id);
+  if(dbErr){ toast('Error al guardar foto: '+dbErr.message,'err'); return; }
   toast('Foto actualizada','ok'); loadTeacherTab('alumnos');
 }
 async function toggleStudent(id, active){ await sb.from('students').update({active:!active}).eq('id',id); loadTeacherTab('alumnos'); }
@@ -381,9 +386,12 @@ async function addReward(){
   if(error) return toast('Error al crear canje','err');
   if(type==='skin' && file){
     const path = 'skins/'+data.id+'/'+file.name;
-    await sb.storage.from('archivos').upload(path, file, {upsert:true});
-    const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
-    await sb.from('rewards').update({image_url:url.publicUrl}).eq('id', data.id);
+    const {error:upErr} = await sb.storage.from('archivos').upload(path, file, {upsert:true});
+    if(upErr){ toast('Error al subir foto de skin: '+upErr.message,'err'); }
+    else{
+      const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+      await sb.from('rewards').update({image_url:url.publicUrl}).eq('id', data.id);
+    }
   }
   toast('Canje creado','ok'); loadTeacherTab('canjes');
 }

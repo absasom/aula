@@ -1,6 +1,14 @@
 async function studentPanel(){
   const s = getSession();
   const app = document.getElementById('app');
+  // Refrescar datos del alumno (incluida la foto) desde la BD
+  const {data:fresh, error:fErr} = await sb.from('students').select('*').eq('id', s.id).single();
+  if(!fErr && fresh){
+    s.avatar_url = fresh.avatar_url;
+    s.name = fresh.name;
+    s.course_id = fresh.course_id;
+    saveSession(s);
+  }
   const nav = [
     {id:'inicio', icon:'🏠', label:'Inicio'},
     {id:'contenidos', icon:'📚', label:'Contenidos'},
