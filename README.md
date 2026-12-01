@@ -13,7 +13,7 @@
 1. Ve a Storage → New bucket.
 2. Nombre: archivos.
 3. Marca Public bucket.
-4. Dentro crea las carpetas contents y proctoring.
+4. Dentro crea las carpetas avatars, contents y proctoring.
 
 ## 4. Configurar el frontend
 1. Abre js/config.js.
@@ -29,12 +29,16 @@
 ## 6. Primer uso
 1. Entra como profesor con la contraseña cambia-esta-clave-profesor (cámbiala en la tabla app_config).
 2. Crea un curso.
-3. Crea alumnos (nombre, código, curso). El alumno se registra él mismo con su código y elige su contraseña en REGISTRO.
+3. Crea alumnos (nombre, código, curso, foto opcional). El alumno se registra él mismo con su código y elige su contraseña en REGISTRO.
 4. Crea contenidos, artículos, tests, olimpiadas y exámenes.
 5. Crea canjes (skins y beneficios) desde la pestaña Canjes.
 6. Para exámenes, copia el enlace y compártelo solo con quien quieras.
 
-## 7. Seguridad
+## 7. Tests vs Olimpiadas
+- Tests normales: a tiempo libre, sin puntos extra.
+- Olimpiadas: solo los 5 primeros en completar obtienen puntos.
+
+## 8. Seguridad
 - Este MVP usa políticas RLS permisivas para funcionar sin backend propio.
 - Para producción real, protege las operaciones de profesor con Edge Functions + service role key.
 - No compartas la service_role key en el frontend.
