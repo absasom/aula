@@ -1,0 +1,266 @@
+async function teacherPanel(){
+  const app = document.getElementById('app');
+  app.innerHTML = `
+  <div class="nav">
+    <button data-t="alumnos" class="active">Alumnos</button>
+    <button data-t="cursos">Cursos</button>
+    <button data-t="contenidos">Contenidos</button>
+    <button data-t="articulos">Artículos</button>
+    <button data-t="tests">Tests</button>
+    <button data-t="exams">Exámenes</button>
+    <button data-t="notas">Notas</button>
+    <button data-t="actitud">Actitud</button>
+    <button data-t="canjes">Canjes</button>
+    <button data-t="recuperacion">Recuperación</button>
+    <button id="logout">Salir</button>
+  </div><div id="tpanel"></div>`;
+  document.querySelectorAll('.nav button[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');loadTeacherTab(b.dataset.t);});
+  document.getElementById('logout').onclick=()=>{clearSession();route();};
+  loadTeacherTab('alumnos');
+}
+
+async function loadTeacherTab(tab){
+  const p = document.getElementById('tpanel');
+  if(tab==='cursos'){
+    const {data} = await sb.from('courses').select('*');
+    p.innerHTML = `<div class="card"><h2>Cursos</h2><input id="cname" placeholder="Nombre del curso"><button onclick="addCourse()">Crear curso</button><table><tr><th>Nombre</th></tr>${(data||[]).map(c=>`<tr><td>${c.name}</td></tr>`).join('')}</table></div>`;
+  }
+  if(tab==='alumnos'){
+    const {data:students} = await sb.from('students').select('*').order('created_at',{ascending:false});
+    const {data:courses} = await sb.from('courses').select('*');
+    p.innerHTML = `<div class="card"><h2>Crear alumno</h2>
+      <input id="sname" placeholder="Nombre"><input id="scode" placeholder="Código (ej. A001)">
+      <select id="scourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <input id="spass" placeholder="Contraseña inicial (mín 6)">
+      <button onclick="addStudent()">Crear alumno</button></div>
+    <div class="card"><h2>Alumnos</h2><table><tr><th>Nombre</th><th>Código</th><th>Curso</th><th>Activo</th><th>Acciones</th></tr>
+    ${(students||[]).map(s=>`<tr><td>${s.name}</td><td>${s.code}</td><td>${(courses||[]).find(c=>c.id===s.course_id)?(courses.find(c=>c.id===s.course_id).name):'—'}</td><td>${s.active?'Sí':'No'}</td>
+    <td><button class="small danger" onclick="toggleStudent('${s.id}',${s.active})">${s.active?'Desactivar':'Activar'}</button>
+    <button class="small warn" onclick="authorizeRecovery('${s.code}')">Autorizar recuperación</button></td></tr>`).join('')}</table></div>`;
+  }
+  if(tab==='contenidos'){
+    const {data:courses} = await sb.from('courses').select('*');
+    const {data:contents} = await sb.from('contents').select('*').order('created_at',{ascending:false});
+    p.innerHTML = `<div class="card"><h2>Nuevo contenido</h2>
+      <input id="ctitle" placeholder="Título">
+      <select id="ccourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <textarea id="cbody" placeholder="Contenido (soporta LaTeX con $...$)"></textarea>
+      <label><input type="checkbox" id="creleased"> Liberado</label>
+      <input type="file" id="cfile">
+      <button onclick="addContent()">Guardar</button></div>
+    <div class="card"><h2>Contenidos</h2>${(contents||[]).map(c=>`<div class="card"><b>${c.title}</b> <span class="badge ${c.released?'ok':'warn'}">${c.released?'Liberado':'Oculto'}</span>
+      <button class="small" onclick="toggleContent('${c.id}',${c.released})">${c.released?'Ocultar':'Liberar'}</button>
+      <button class="small danger" onclick="delContent('${c.id}')">Borrar</button>
+      <div class="latex">${c.body}</div></div>`).join('')}</div>`;
+    renderLatex(p);
+  }
+  if(tab==='articulos'){
+    const {data:articles} = await sb.from('articles').select('*').order('created_at',{ascending:false});
+    p.innerHTML = `<div class="card"><h2>Nuevo artículo</h2><input id="atitle" placeholder="Título"><textarea id="abody" placeholder="Contenido LaTeX"></textarea><label><input type="checkbox" id="areleased"> Liberado</label><button onclick="addArticle()">Guardar</button></div>
+    <div class="card"><h2>Artículos</h2>${(articles||[]).map(a=>`<div class="card"><b>${a.title}</b> <span class="badge ${a.released?'ok':'warn'}">${a.released?'Liberado':'Oculto'}</span><button class="small" onclick="toggleArticle('${a.id}',${a.released})">${a.released?'Ocultar':'Liberar'}</button><button class="small danger" onclick="delArticle('${a.id}')">Borrar</button><div class="latex">${a.body}</div></div>`).join('')}</div>`;
+    renderLatex(p);
+  }
+  if(tab==='tests'){
+    const {data:tests} = await sb.from('tests').select('*').order('created_at',{ascending:false});
+    const {data:courses} = await sb.from('courses').select('*');
+    p.innerHTML = `<div class="card"><h2>Nuevo test</h2>
+      <input id="ttitle" placeholder="Título">
+      <select id="ttype"><option value="normal">Test normal</option><option value="olimpiada">Olimpiada</option></select>
+      <select id="tcourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <button onclick="addTest()">Crear test</button></div>
+    <div class="card"><h2>Tests</h2>${(tests||[]).map(t=>`<div class="card"><b>${t.title}</b> <span class="badge">${t.type}</span>
+      <span class="badge ${t.published?'ok':'warn'}">${t.published?'Publicado':'Borrador'}</span>
+      <span class="badge ${t.authorized?'ok':'danger'}">${t.authorized?'Autorizado':'Sin autorizar'}</span>
+      <button class="small" onclick="toggleTest('${t.id}','published',${t.published})">${t.published?'Despublicar':'Publicar'}</button>
+      <button class="small ok" onclick="toggleTest('${t.id}','authorized',${t.authorized})">${t.authorized?'Quitar autorización':'Autorizar acceso'}</button>
+      <button class="small" onclick="manageTest('${t.id}')">Preguntas</button>
+      <button class="small danger" onclick="delTest('${t.id}')">Borrar</button></div>`).join('')}</div>`;
+  }
+  if(tab==='exams'){
+    const {data:exams} = await sb.from('exams').select('*').order('created_at',{ascending:false});
+    const {data:courses} = await sb.from('courses').select('*');
+    p.innerHTML = `<div class="card"><h2>Nuevo examen</h2><input id="etitle" placeholder="Título">
+      <select id="ecourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <input id="ecode" placeholder="Código de acceso (6-8 números)">
+      <button onclick="addExam()">Crear examen</button></div>
+    <div class="card"><h2>Exámenes</h2>${(exams||[]).map(e=>`<div class="card"><b>${e.title}</b> <span class="badge">Código: ${e.access_code}</span>
+      <button class="small" onclick="manageExam('${e.id}')">Gestionar</button>
+      <button class="small danger" onclick="delExam('${e.id}')">Borrar</button></div>`).join('')}</div>`;
+  }
+  if(tab==='notas'){
+    const {data:students} = await sb.from('students').select('*');
+    const {data:grades} = await sb.from('grades').select('*');
+    p.innerHTML = `<div class="card"><h2>Añadir criterio de nota</h2>
+      <select id="gstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
+      <input id="gcrit" placeholder="Criterio"><input id="gscore" type="number" step="0.1" placeholder="Nota">
+      <input id="gweight" type="number" step="0.1" placeholder="Peso"><button onclick="addGrade()">Guardar nota</button></div>
+    <div class="card"><h2>Notas registradas</h2><table><tr><th>Alumno</th><th>Criterio</th><th>Nota</th><th>Peso</th><th></th></tr>
+    ${(grades||[]).map(g=>{const st=(students||[]).find(s=>s.id===g.student_id);return `<tr><td>${st?st.name:''}</td><td>${g.criterion}</td><td>${g.score}</td><td>${g.weight}</td><td><button class="small danger" onclick="delGrade('${g.id}')">Borrar</button></td></tr>`;}).join('')}</table></div>`;
+  }
+  if(tab==='actitud'){
+    const {data:students} = await sb.from('students').select('*');
+    const {data:disc} = await sb.from('discipline').select('*').order('created_at',{ascending:false});
+    p.innerHTML = `<div class="card"><h2>Registrar incidencia</h2>
+      <select id="dstudent">${(students||[]).map(s=>`<option value="${s.id}">${s.name} (${s.code})</option>`).join('')}</select>
+      <select id="dtype"><option value="falta">Falta de respeto</option><option value="expulsion">Expulsión</option></select>
+      <select id="dded"><option value="0.1">-0.1</option><option value="0.2">-0.2</option><option value="0.3">-0.3</option></select>
+      <input id="dreason" placeholder="Motivo"><button onclick="addDiscipline()">Registrar</button></div>
+    <div class="card"><h2>Incidencias</h2><table><tr><th>Alumno</th><th>Tipo</th><th>Deducción</th><th>Motivo</th><th></th></tr>
+    ${(disc||[]).map(d=>{const st=(students||[]).find(s=>s.id===d.student_id);return `<tr><td>${st?st.name:''}</td><td>${d.type}</td><td>${d.deduction}</td><td>${d.reason||''}</td><td><button class="small danger" onclick="delDiscipline('${d.id}')">Borrar</button></td></tr>`;}).join('')}</table></div>`;
+  }
+  if(tab==='canjes'){
+    const {data:redemptions} = await sb.from('redemptions').select('*, students(name), rewards(name,type)').eq('status','pendiente').order('created_at',{ascending:false});
+    p.innerHTML = `<div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="card"><b>${r.students?r.students.name:''}</b> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
+      <button class="small ok" onclick="resolveRedemption('${r.id}','aprobado')">Aprobar</button>
+      <button class="small danger" onclick="resolveRedemption('${r.id}','rechazado')">Rechazar</button></div>`).join('')||'<p>No hay canjes pendientes.</p>'}</div>`;
+  }
+  if(tab==='recuperacion'){
+    const {data:reqs} = await sb.from('recovery_requests').select('*').order('created_at',{ascending:false});
+    p.innerHTML = `<div class="card"><h2>Autorizar recuperación de contraseña</h2>
+      <input id="rcode" placeholder="Código del alumno"><button class="warn" onclick="createRecovery()">Autorizar recuperación</button>
+      <p>El alumno deberá ir a RECUPERAR en la pantalla inicial, poner su código y una nueva contraseña.</p></div>
+    <div class="card"><h2>Solicitudes</h2><table><tr><th>Código</th><th>Autorizada</th><th>Usada</th><th></th></tr>
+    ${(reqs||[]).map(r=>`<tr><td>${r.student_code}</td><td>${r.authorized?'Sí':'No'}</td><td>${r.used?'Sí':'No'}</td><td><button class="small danger" onclick="delRecovery('${r.id}')">Borrar</button></td></tr>`).join('')}</table></div>`;
+  }
+}
+
+async function addCourse(){ const n=document.getElementById('cname').value; if(!n) return; await sb.from('courses').insert({name:n}); toast('Curso creado','ok'); loadTeacherTab('cursos'); }
+async function addStudent(){
+  const name=document.getElementById('sname').value, code=document.getElementById('scode').value, course=document.getElementById('scourse').value, pass=document.getElementById('spass').value;
+  if(!name||!code||!pass||pass.length<6) return toast('Rellena todos los campos (contraseña mín 6)','err');
+  const h = await hashPassword(pass);
+  const {error} = await sb.from('students').insert({name, code, course_id:course, password_hash:h, must_change_password:true});
+  if(error) return toast('Error: posible código duplicado','err');
+  toast('Alumno creado','ok'); loadTeacherTab('alumnos');
+}
+async function toggleStudent(id, active){ await sb.from('students').update({active:!active}).eq('id',id); loadTeacherTab('alumnos'); }
+async function authorizeRecovery(code){ await sb.from('recovery_requests').insert({student_code:code, authorized:true}); toast('Recuperación autorizada','ok'); loadTeacherTab('alumnos'); }
+async function createRecovery(){ const c=document.getElementById('rcode').value; if(!c) return; await sb.from('recovery_requests').insert({student_code:c, authorized:true}); toast('Autorizada','ok'); loadTeacherTab('recuperacion'); }
+async function delRecovery(id){ await sb.from('recovery_requests').delete().eq('id',id); loadTeacherTab('recuperacion'); }
+async function addContent(){
+  const title=document.getElementById('ctitle').value, course=document.getElementById('ccourse').value, body=document.getElementById('cbody').value, released=document.getElementById('creleased').checked;
+  const file=document.getElementById('cfile').files[0];
+  const {data, error} = await sb.from('contents').insert({title, course_id:course, body, released}).select().single();
+  if(error) return toast('Error al guardar','err');
+  if(file){
+    const path = 'contents/'+data.id+'/'+file.name;
+    await sb.storage.from('archivos').upload(path, file);
+    const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+    await sb.from('attachments').insert({content_id:data.id, name:file.name, url:url.publicUrl});
+  }
+  toast('Contenido guardado','ok'); loadTeacherTab('contenidos');
+}
+async function toggleContent(id, released){ await sb.from('contents').update({released:!released}).eq('id',id); loadTeacherTab('contenidos'); }
+async function delContent(id){ await sb.from('contents').delete().eq('id',id); loadTeacherTab('contenidos'); }
+async function addArticle(){
+  const title=document.getElementById('atitle').value, body=document.getElementById('abody').value, released=document.getElementById('areleased').checked;
+  await sb.from('articles').insert({title, body, released}); toast('Artículo guardado','ok'); loadTeacherTab('articulos');
+}
+async function toggleArticle(id, released){ await sb.from('articles').update({released:!released}).eq('id',id); loadTeacherTab('articulos'); }
+async function delArticle(id){ await sb.from('articles').delete().eq('id',id); loadTeacherTab('articulos'); }
+async function addTest(){
+  const title=document.getElementById('ttitle').value, type=document.getElementById('ttype').value, course=document.getElementById('tcourse').value;
+  const {data, error} = await sb.from('tests').insert({title, type, course_id:course}).select().single();
+  if(error) return toast('Error','err');
+  manageTest(data.id);
+}
+async function toggleTest(id, field, val){ const u={}; u[field]=!val; await sb.from('tests').update(u).eq('id',id); loadTeacherTab('tests'); }
+async function delTest(id){ await sb.from('tests').delete().eq('id',id); loadTeacherTab('tests'); }
+async function manageTest(id){
+  const p = document.getElementById('tpanel');
+  const {data:test} = await sb.from('tests').select('*').eq('id',id).single();
+  const {data:qs} = await sb.from('test_questions').select('*').eq('test_id',id).order('created_at');
+  p.innerHTML = `<div class="card"><h2>Preguntas de: ${test.title}</h2>
+    <textarea id="qprompt" placeholder="Enunciado (LaTeX ok)"></textarea>
+    <select id="qtype"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
+    <input id="qopts" placeholder="Opciones separadas por | (solo tipo test)">
+    <input id="qcorrect" type="number" placeholder="Índice correcta (0,1,2...)">
+    <input id="qpoints" type="number" placeholder="Puntos">
+    <button onclick="addQuestion('${id}')">Añadir pregunta</button></div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="card"><b>${i+1}. ${q.prompt}</b><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <button onclick="loadTeacherTab('tests')">Volver</button>`;
+  renderLatex(p);
+}
+async function addQuestion(testId){
+  const prompt=document.getElementById('qprompt').value, type=document.getElementById('qtype').value;
+  const opts=document.getElementById('qopts').value.split('|').map(x=>x.trim()).filter(Boolean);
+  const correct=parseInt(document.getElementById('qcorrect').value)||0;
+  const points=parseFloat(document.getElementById('qpoints').value)||1;
+  await sb.from('test_questions').insert({test_id:testId, prompt, type, options:type==='test'?opts:[], correct, points});
+  manageTest(testId);
+}
+async function delQuestion(qid, testId){ await sb.from('test_questions').delete().eq('id',qid); manageTest(testId); }
+async function addExam(){
+  const title=document.getElementById('etitle').value, course=document.getElementById('ecourse').value, code=document.getElementById('ecode').value;
+  if(!/^\d{6,8}$/.test(code)) return toast('El código debe tener 6 a 8 números','err');
+  const {data, error} = await sb.from('exams').insert({title, course_id:course, access_code:code}).select().single();
+  if(error) return toast('Error: código duplicado','err');
+  manageExam(data.id);
+}
+async function delExam(id){ await sb.from('exams').delete().eq('id',id); loadTeacherTab('exams'); }
+async function manageExam(id){
+  const p = document.getElementById('tpanel');
+  const {data:exam} = await sb.from('exams').select('*').eq('id',id).single();
+  const {data:qs} = await sb.from('exam_questions').select('*').eq('exam_id',id).order('created_at');
+  const {data:sessions} = await sb.from('exam_sessions').select('*, students(name,code)').eq('exam_id',id).order('created_at',{ascending:false});
+  const {data:responses} = await sb.from('exam_responses').select('*, students(name,code)').eq('exam_id',id).order('created_at',{ascending:false});
+  const connected = (sessions||[]).filter(s=>s.authorized).length;
+  p.innerHTML = `<div class="card"><h2>Examen: ${exam.title}</h2>
+    <p>Código: <b>${exam.access_code}</b></p>
+    <p>Conectados y autorizados: <b>${connected}</b></p>
+    <button class="ok" onclick="authorizeAll('${id}')">Autorizar acceso a todos</button>
+    <button class="warn" onclick="copyExamLink('${id}')">Copiar enlace del examen</button>
+    <button onclick="loadTeacherTab('exams')">Volver</button></div>
+  <div class="card"><h2>Añadir pregunta</h2><textarea id="eprompt" placeholder="Enunciado"></textarea>
+    <select id="etype"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
+    <input id="eopts" placeholder="Opciones separadas por |">
+    <input id="ecorrect" type="number" placeholder="Índice correcta"><input id="epoints" type="number" placeholder="Puntos">
+    <button onclick="addExamQuestion('${id}')">Añadir</button></div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="card"><b>${i+1}. ${q.prompt}</b><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <div class="card"><h2>Conectados</h2><div class="grid">${(sessions||[]).map(s=>`<div class="card"><b>${s.students?s.students.name:''}</b><p>${s.students?s.students.code:''}</p><p>${s.authorized?'Autorizado':'Pendiente'}</p></div>`).join('')}</div></div>
+  <div class="card"><h2>Respuestas y notas</h2><table><tr><th>Alumno</th><th>Auto</th><th>Final</th><th>Provisional</th><th>Acciones</th></tr>
+  ${(responses||[]).map(r=>`<tr><td>${r.students?r.students.name:''}</td><td>${r.auto_score}</td><td><input id="fs${r.id}" type="number" value="${r.final_score??''}" style="width:70px"></td><td>${r.provisional?'Sí':'No'}</td>
+  <td><button class="small ok" onclick="setFinalScore('${r.id}')">Fijar nota</button><button class="small danger" onclick="delResponse('${r.id}','${id}')">Borrar respuesta</button></td></tr>`).join('')}</table></div>`;
+}
+async function addExamQuestion(examId){
+  const prompt=document.getElementById('eprompt').value, type=document.getElementById('etype').value;
+  const opts=document.getElementById('eopts').value.split('|').map(x=>x.trim()).filter(Boolean);
+  const correct=parseInt(document.getElementById('ecorrect').value)||0;
+  const points=parseFloat(document.getElementById('epoints').value)||1;
+  await sb.from('exam_questions').insert({exam_id:examId, prompt, type, options:type==='test'?opts:[], correct, points});
+  manageExam(examId);
+}
+async function delExamQuestion(qid, examId){ await sb.from('exam_questions').delete().eq('id',qid); manageExam(examId); }
+async function authorizeAll(examId){ await sb.from('exam_sessions').update({authorized:true}).eq('exam_id',examId); toast('Acceso autorizado a todos','ok'); manageExam(examId); }
+function copyExamLink(examId){
+  const url = location.origin + location.pathname + '#/examen/' + examId;
+  navigator.clipboard.writeText(url); toast('Enlace copiado','ok');
+}
+async function setFinalScore(rid){
+  const v = parseFloat(document.getElementById('fs'+rid).value);
+  await sb.from('exam_responses').update({final_score:v, provisional:false}).eq('id',rid);
+  const {data:r} = await sb.from('exam_responses').select('student_id').eq('id',rid).single();
+  await sb.from('notifications').insert({student_id:r.student_id, text:'Tu nota del examen ha cambiado a '+v+' (revisada por el profesor).'});
+  toast('Nota actualizada','ok');
+}
+async function delResponse(rid, examId){ await sb.from('exam_responses').delete().eq('id',rid); manageExam(examId); }
+async function addGrade(){
+  const student=document.getElementById('gstudent').value, criterion=document.getElementById('gcrit').value, score=parseFloat(document.getElementById('gscore').value), weight=parseFloat(document.getElementById('gweight').value);
+  await sb.from('grades').insert({student_id:student, criterion, score, weight});
+  await sb.from('notifications').insert({student_id:student, text:'Nueva nota: '+criterion+' = '+score});
+  loadTeacherTab('notas');
+}
+async function delGrade(id){ await sb.from('grades').delete().eq('id',id); loadTeacherTab('notas'); }
+async function addDiscipline(){
+  const student=document.getElementById('dstudent').value, type=document.getElementById('dtype').value, deduction=parseFloat(document.getElementById('dded').value), reason=document.getElementById('dreason').value;
+  await sb.from('discipline').insert({student_id:student, type, deduction, reason});
+  await sb.from('notifications').insert({student_id:student, text:'Incidencia registrada: '+type+' (-'+deduction+' en actitud)'});
+  loadTeacherTab('actitud');
+}
+async function delDiscipline(id){ await sb.from('discipline').delete().eq('id',id); loadTeacherTab('actitud'); }
+async function resolveRedemption(id, status){
+  await sb.from('redemptions').update({status}).eq('id',id);
+  const {data:r} = await sb.from('redemptions').select('student_id, rewards(name)').eq('id',id).single();
+  await sb.from('notifications').insert({student_id:r.student_id, text:'Canje '+r.rewards.name+': '+status});
+  loadTeacherTab('canjes');
+}
