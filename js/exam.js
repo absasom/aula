@@ -2,26 +2,32 @@ async function examPage(examId){
   const app = document.getElementById('app');
   app.innerHTML = `<div class="card login-box"><h2>Acceso al examen</h2>
     <input id="examCode" placeholder="Código de acceso (6-8 números)">
+    <input id="examPass" type="password" placeholder="Tu contraseña de alumno">
     <button onclick="enterExam('${examId}')">Entrar</button>
     <p id="examStatus"></p></div>`;
 }
 
 async function enterExam(examId){
   const code = document.getElementById('examCode').value.trim();
+  const pass = document.getElementById('examPass').value;
   const status = document.getElementById('examStatus');
   const {data:exam, error} = await sb.from('exams').select('*').eq('id',examId).single();
   if(error || !exam || exam.access_code !== code){ status.textContent='Código incorrecto'; return; }
-  const s = getSession();
-  if(!s || s.role!=='student'){ status.textContent='Debes iniciar sesión como alumno antes de abrir el enlace del examen.'; return; }
-  let {data:session} = await sb.from('exam_sessions').select('*').eq('exam_id',examId).eq('student_id',s.id).maybeSingle();
+  const h = await hashPassword(pass);
+  const {data:students, error:sErr} = await sb.from('students').select('*');
+  if(sErr){ status.textContent='Error al buscar alumnos'; return; }
+  const student = (students||[]).find(x => x.password_hash === h && x.active);
+  if(!student){ status.textContent='Contraseña incorrecta'; return; }
+  saveSession({role:'student', id:student.id, code:student.code, name:student.name, course_id:student.course_id, avatar_url:student.avatar_url});
+  let {data:session} = await sb.from('exam_sessions').select('*').eq('exam_id',examId).eq('student_id',student.id).maybeSingle();
   if(!session){
-    const {data:created} = await sb.from('exam_sessions').insert({exam_id:examId, student_id:s.id, authorized:false}).select().single();
+    const {data:created} = await sb.from('exam_sessions').insert({exam_id:examId, student_id:student.id, authorized:false}).select().single();
     session = created;
   }
   status.textContent = 'Esperando autorización del profesor...';
   const poll = setInterval(async ()=>{
     const {data:ses} = await sb.from('exam_sessions').select('*').eq('id',session.id).single();
-    if(ses && ses.authorized){ clearInterval(poll); startExamCamera(examId, s); }
+    if(ses && ses.authorized){ clearInterval(poll); startExamCamera(examId, student); }
   }, 3000);
 }
 

@@ -13,7 +13,7 @@ async function studentLogin(password){
     if(unregistered) throw new Error('Contraseña incorrecta. Si es tu primer acceso, pulsa REGISTRO.');
     throw new Error('Contraseña incorrecta');
   }
-  saveSession({role:'student', id:match.id, code:match.code, name:match.name, course_id:match.course_id});
+  saveSession({role:'student', id:match.id, code:match.code, name:match.name, course_id:match.course_id, avatar_url:match.avatar_url});
   return match;
 }
 
@@ -25,7 +25,7 @@ async function registerStudent(code, password){
   const h = await hashPassword(password);
   const {error: upErr} = await sb.from('students').update({password_hash:h, must_change_password:false}).eq('id', data.id);
   if(upErr) throw new Error('Error al registrar la contraseña');
-  saveSession({role:'student', id:data.id, code:data.code, name:data.name, course_id:data.course_id});
+  saveSession({role:'student', id:data.id, code:data.code, name:data.name, course_id:data.course_id, avatar_url:data.avatar_url});
   return data;
 }
 

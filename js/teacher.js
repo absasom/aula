@@ -6,13 +6,14 @@ async function teacherPanel(){
     {id:'contenidos', icon:'📚', label:'Contenidos'},
     {id:'articulos', icon:'📝', label:'Artículos'},
     {id:'tests', icon:'🧪', label:'Tests'},
+    {id:'olimpiadas', icon:'🏆', label:'Olimpiadas'},
     {id:'exams', icon:'📄', label:'Exámenes'},
     {id:'notas', icon:'📊', label:'Notas'},
     {id:'actitud', icon:'⚠️', label:'Actitud'},
     {id:'canjes', icon:'🎁', label:'Canjes'},
     {id:'recuperacion', icon:'🔑', label:'Recuperación'}
   ];
-  app.innerHTML = shell(nav, 'alumnos', 'tpanel');
+  app.innerHTML = shell(nav, 'alumnos', 'tpanel', '', 'Profesor', 'teacher');
   document.querySelectorAll('.sidebar button[data-t]').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('.sidebar button').forEach(x=>x.classList.remove('active'));
     b.classList.add('active');
@@ -20,7 +21,6 @@ async function teacherPanel(){
   });
   document.getElementById('logout').onclick=()=>{clearSession();route();};
   document.getElementById('toggleSidebar').onclick=()=>document.getElementById('sidebar').classList.toggle('collapsed');
-  document.getElementById('avatar').textContent = 'P';
   document.getElementById('uname').textContent = 'Profesor';
   document.getElementById('uinfo').textContent = 'Panel docente';
   document.getElementById('pointsPill').style.display='none';
@@ -39,12 +39,21 @@ async function loadTeacherTab(tab){
     p.innerHTML = `<div class="card"><h2>👥 Crear alumno</h2>
       <input id="sname" placeholder="Nombre"><input id="scode" placeholder="Código (ej. A001)">
       <select id="scourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <input type="file" id="savatar" accept="image/*">
       <button onclick="addStudent()">Crear alumno</button>
       <p>El alumno se registrará él mismo con su código y elegirá su contraseña en REGISTRO.</p></div>
-    <div class="card"><h2>Alumnos</h2><table><tr><th>Nombre</th><th>Código</th><th>Curso</th><th>Activo</th><th>Acciones</th></tr>
-    ${(students||[]).map(s=>`<tr><td>${s.name}</td><td>${s.code}</td><td>${(courses||[]).find(c=>c.id===s.course_id)?(courses.find(c=>c.id===s.course_id).name):'—'}</td><td>${s.active?'Sí':'No'}</td>
-    <td><button class="small danger" onclick="toggleStudent('${s.id}',${s.active})">${s.active?'Desactivar':'Activar'}</button>
-    <button class="small warn" onclick="authorizeRecovery('${s.code}')">Autorizar recuperación</button></td></tr>`).join('')}</table></div>`;
+    <div class="card"><h2>Alumnos</h2><table><tr><th>Foto</th><th>Nombre</th><th>Código</th><th>Curso</th><th>Activo</th><th>Acciones</th></tr>
+    ${(students||[]).map(s=>`<tr>
+      <td>${s.avatar_url?`<img src="${s.avatar_url}" style="width:36px;height:36px;border-radius:50%;object-fit:cover">`:'—'}</td>
+      <td>${s.name}</td><td>${s.code}</td>
+      <td>${(courses||[]).find(c=>c.id===s.course_id)?(courses.find(c=>c.id===s.course_id).name):'—'}</td>
+      <td>${s.active?'Sí':'No'}</td>
+      <td>
+        <input type="file" id="av${s.id}" accept="image/*" style="width:140px;display:inline-block">
+        <button class="small" onclick="uploadAvatar('${s.id}')">Subir foto</button>
+        <button class="small danger" onclick="toggleStudent('${s.id}',${s.active})">${s.active?'Desactivar':'Activar'}</button>
+        <button class="small warn" onclick="authorizeRecovery('${s.code}')">Autorizar recuperación</button>
+      </td></tr>`).join('')}</table></div>`;
   }
   if(tab==='contenidos'){
     const {data:courses} = await sb.from('courses').select('*');
@@ -70,20 +79,35 @@ async function loadTeacherTab(tab){
     renderLatex(p);
   }
   if(tab==='tests'){
-    const {data:tests} = await sb.from('tests').select('*').order('created_at',{ascending:false});
+    const {data:tests} = await sb.from('tests').select('*').eq('type','normal').order('created_at',{ascending:false});
     const {data:courses} = await sb.from('courses').select('*');
-    p.innerHTML = `<div class="card"><h2>🧪 Nuevo test</h2>
+    p.innerHTML = `<div class="card"><h2>🧪 Nuevo test normal</h2>
       <input id="ttitle" placeholder="Título">
-      <select id="ttype"><option value="normal">Test normal</option><option value="olimpiada">Olimpiada</option></select>
       <select id="tcourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
-      <button onclick="addTest()">Crear test</button></div>
-    <div class="card"><h2>Tests</h2>${(tests||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div> <span class="badge">${t.type}</span>
+      <button onclick="addTest('normal')">Crear test</button></div>
+    <div class="card"><h2>Tests normales (a tiempo libre)</h2>${(tests||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div>
       <span class="badge ${t.published?'ok':'warn'}">${t.published?'Publicado':'Borrador'}</span>
       <span class="badge ${t.authorized?'ok':'danger'}">${t.authorized?'Autorizado':'Sin autorizar'}</span>
       <button class="small" onclick="toggleTest('${t.id}','published',${t.published})">${t.published?'Despublicar':'Publicar'}</button>
       <button class="small ok" onclick="toggleTest('${t.id}','authorized',${t.authorized})">${t.authorized?'Quitar autorización':'Autorizar acceso'}</button>
       <button class="small" onclick="manageTest('${t.id}')">Preguntas</button>
       <button class="small danger" onclick="delTest('${t.id}')">Borrar</button></div>`).join('')}</div>`;
+  }
+  if(tab==='olimpiadas'){
+    const {data:tests} = await sb.from('tests').select('*').eq('type','olimpiada').order('created_at',{ascending:false});
+    const {data:courses} = await sb.from('courses').select('*');
+    p.innerHTML = `<div class="card"><h2>🏆 Nueva olimpiada</h2>
+      <input id="otitle" placeholder="Título de la olimpiada">
+      <select id="ocourse">${(courses||[]).map(c=>`<option value="${c.id}">${c.name}</option>`).join('')}</select>
+      <button class="ok" onclick="addTest('olimpiada')">Crear olimpiada</button>
+      <p>Solo los 5 primeros en completar obtienen puntos.</p></div>
+    <div class="card"><h2>Olimpiadas</h2>${(tests||[]).map(t=>`<div class="lms-item"><div class="title">🏆 ${t.title}</div>
+      <span class="badge ${t.published?'ok':'warn'}">${t.published?'Publicado':'Borrador'}</span>
+      <span class="badge ${t.authorized?'ok':'danger'}">${t.authorized?'Autorizado':'Sin autorizar'}</span>
+      <button class="small" onclick="toggleTest('${t.id}','published',${t.published})">${t.published?'Despublicar':'Publicar'}</button>
+      <button class="small ok" onclick="toggleTest('${t.id}','authorized',${t.authorized})">${t.authorized?'Quitar autorización':'Autorizar acceso'}</button>
+      <button class="small" onclick="manageTest('${t.id}')">Preguntas</button>
+      <button class="small danger" onclick="delTest('${t.id}')">Borrar</button></div>`).join('')||'<p>No hay olimpiadas.</p>'}</div>`;
   }
   if(tab==='exams'){
     const {data:exams} = await sb.from('exams').select('*').order('created_at',{ascending:false});
@@ -144,10 +168,27 @@ async function loadTeacherTab(tab){
 async function addCourse(){ const n=document.getElementById('cname').value; if(!n) return; await sb.from('courses').insert({name:n}); toast('Curso creado','ok'); loadTeacherTab('cursos'); }
 async function addStudent(){
   const name=document.getElementById('sname').value, code=document.getElementById('scode').value, course=document.getElementById('scourse').value;
+  const file=document.getElementById('savatar').files[0];
   if(!name||!code) return toast('Rellena nombre y código','err');
-  const {error} = await sb.from('students').insert({name, code, course_id:course, must_change_password:true});
+  const {data, error} = await sb.from('students').insert({name, code, course_id:course, must_change_password:true}).select().single();
   if(error) return toast('Error: posible código duplicado','err');
+  if(file){
+    const path = 'avatars/'+code+'.jpg';
+    await sb.storage.from('archivos').upload(path, file, {upsert:true});
+    const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+    await sb.from('students').update({avatar_url:url.publicUrl}).eq('id', data.id);
+  }
   toast('Alumno creado','ok'); loadTeacherTab('alumnos');
+}
+async function uploadAvatar(id){
+  const file = document.getElementById('av'+id).files[0];
+  if(!file) return toast('Elige una foto','err');
+  const {data:s} = await sb.from('students').select('code').eq('id',id).single();
+  const path = 'avatars/'+s.code+'.jpg';
+  await sb.storage.from('archivos').upload(path, file, {upsert:true});
+  const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+  await sb.from('students').update({avatar_url:url.publicUrl}).eq('id',id);
+  toast('Foto actualizada','ok'); loadTeacherTab('alumnos');
 }
 async function toggleStudent(id, active){ await sb.from('students').update({active:!active}).eq('id',id); loadTeacherTab('alumnos'); }
 async function authorizeRecovery(code){ await sb.from('recovery_requests').insert({student_code:code, authorized:true}); toast('Recuperación autorizada','ok'); loadTeacherTab('alumnos'); }
@@ -174,14 +215,16 @@ async function addArticle(){
 }
 async function toggleArticle(id, released){ await sb.from('articles').update({released:!released}).eq('id',id); loadTeacherTab('articulos'); }
 async function delArticle(id){ await sb.from('articles').delete().eq('id',id); loadTeacherTab('articulos'); }
-async function addTest(){
-  const title=document.getElementById('ttitle').value, type=document.getElementById('ttype').value, course=document.getElementById('tcourse').value;
+async function addTest(type){
+  const title=document.getElementById(type==='olimpiada'?'otitle':'ttitle').value;
+  const course=document.getElementById(type==='olimpiada'?'ocourse':'tcourse').value;
+  if(!title) return toast('Pon un título','err');
   const {data, error} = await sb.from('tests').insert({title, type, course_id:course}).select().single();
   if(error) return toast('Error','err');
   manageTest(data.id);
 }
-async function toggleTest(id, field, val){ const u={}; u[field]=!val; await sb.from('tests').update(u).eq('id',id); loadTeacherTab('tests'); }
-async function delTest(id){ await sb.from('tests').delete().eq('id',id); loadTeacherTab('tests'); }
+async function toggleTest(id, field, val){ const u={}; u[field]=!val; await sb.from('tests').update(u).eq('id',id); loadTeacherTab('olimpiadas'); }
+async function delTest(id){ await sb.from('tests').delete().eq('id',id); loadTeacherTab('olimpiadas'); }
 async function manageTest(id){
   const p = document.getElementById('tpanel');
   const {data:test} = await sb.from('tests').select('*').eq('id',id).single();
@@ -194,7 +237,7 @@ async function manageTest(id){
     <input id="qpoints" type="number" placeholder="Puntos">
     <button onclick="addQuestion('${id}')">Añadir pregunta</button></div>
   <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
-  <button onclick="loadTeacherTab('tests')">Volver</button>`;
+  <button onclick="loadTeacherTab('${test.type==='olimpiada'?'olimpiadas':'tests'}')">Volver</button>`;
   renderLatex(p);
 }
 async function addQuestion(testId){

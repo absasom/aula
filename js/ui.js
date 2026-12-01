@@ -11,7 +11,8 @@ function renderLatex(container){
   if(window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([container]);
 }
 function fmt(n){ return Number(n||0).toFixed(2); }
-function shell(navItems, active, contentId){
+function shell(navItems, active, contentId, avatarUrl, name, role){
+  const avatarHtml = avatarUrl ? `<img src="${avatarUrl}" alt="foto">` : name.charAt(0).toUpperCase();
   return `
   <aside class="sidebar" id="sidebar">
     <h2><span class="icon">🎓</span> Curso</h2>
@@ -22,7 +23,7 @@ function shell(navItems, active, contentId){
     <div class="topbar">
       <button class="small" id="toggleSidebar">☰</button>
       <div class="profile">
-        <div class="avatar" id="avatar"></div>
+        <div class="avatar" id="avatar">${avatarHtml}</div>
         <div><b id="uname"></b><br><small id="uinfo" style="color:var(--muted)"></small></div>
         <div class="points-pill" id="pointsPill">0 pts</div>
       </div>

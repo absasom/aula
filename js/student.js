@@ -11,7 +11,7 @@ async function studentPanel(){
     {id:'notas', icon:'📊', label:'Notas'},
     {id:'notif', icon:'🔔', label:'Notificaciones'}
   ];
-  app.innerHTML = shell(nav, 'inicio', 'spanel');
+  app.innerHTML = shell(nav, 'inicio', 'spanel', s.avatar_url, s.name, 'student');
   document.querySelectorAll('.sidebar button[data-t]').forEach(b=>b.onclick=()=>{
     document.querySelectorAll('.sidebar button').forEach(x=>x.classList.remove('active'));
     b.classList.add('active');
@@ -19,7 +19,6 @@ async function studentPanel(){
   });
   document.getElementById('logout').onclick=()=>{clearSession();route();};
   document.getElementById('toggleSidebar').onclick=()=>document.getElementById('sidebar').classList.toggle('collapsed');
-  document.getElementById('avatar').textContent = s.name.charAt(0).toUpperCase();
   document.getElementById('uname').textContent = s.name;
   document.getElementById('uinfo').textContent = 'Alumno';
   const {data:pts} = await sb.from('points_ledger').select('delta').eq('student_id', s.id);
@@ -56,7 +55,7 @@ async function loadStudentTab(tab){
   }
   if(tab==='tests'){
     const {data} = await sb.from('tests').select('*').eq('type','normal').eq('published',true).order('created_at',{ascending:false});
-    p.innerHTML = `<div class="card"><h2>🧪 Tests</h2>${(data||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div><button onclick="startTest('${t.id}')">Hacer test</button></div>`).join('')||'<p>No hay tests.</p>'}</div>`;
+    p.innerHTML = `<div class="card"><h2>🧪 Tests (a tu ritmo)</h2><p>Puedes hacerlos cuando quieras, sin límite de tiempo.</p>${(data||[]).map(t=>`<div class="lms-item"><div class="title">🧪 ${t.title}</div><button onclick="startTest('${t.id}')">Hacer test</button></div>`).join('')||'<p>No hay tests.</p>'}</div>`;
   }
   if(tab==='olimpiadas'){
     const {data} = await sb.from('tests').select('*').eq('type','olimpiada').eq('published',true).order('created_at',{ascending:false});
@@ -123,12 +122,12 @@ async function startTest(testId){
     qd.insertAdjacentHTML('beforeend', html);
   });
   renderLatex(qd);
-  window._currentTest = {testId, qs};
+  window._currentTest = {testId, qs, type:test.type};
 }
 
 async function submitTest(testId){
   const s = getSession();
-  const {qs} = window._currentTest;
+  const {qs, type} = window._currentTest;
   const answers = qs.map((q,i)=>{
     if(q.type==='test'){
       const sel = document.querySelector(`input[name="q${i}"]:checked`);
@@ -138,15 +137,17 @@ async function submitTest(testId){
   });
   let score = 0;
   qs.forEach((q,i)=>{ if(q.type==='test' && answers[i]===q.correct) score += Number(q.points); });
-  const {data:count} = await sb.from('test_attempts').select('id',{count:'exact'}).eq('test_id', testId);
   let bonus = 0;
-  if((count||[]).length < 5) bonus = 10;
+  if(type==='olimpiada'){
+    const {data:count} = await sb.from('test_attempts').select('id',{count:'exact'}).eq('test_id', testId);
+    if((count||[]).length < 5) bonus = 10;
+  }
   await sb.from('test_attempts').insert({test_id:testId, student_id:s.id, answers, score:score+bonus});
   if(bonus>0){
     await sb.from('points_ledger').insert({student_id:s.id, delta:bonus, reason:'Top 5 en olimpiada'});
     await sb.from('notifications').insert({student_id:s.id, text:'Has conseguido '+bonus+' puntos por estar entre los 5 primeros.'});
   }
-  await sb.from('notifications').insert({student_id:s.id, text:'Has entregado el test.'});
-  toast('Test enviado. Puntuación: '+(score+bonus),'ok');
+  await sb.from('notifications').insert({student_id:s.id, text:'Has entregado el '+(type==='olimpiada'?'test de olimpiada':'test')+'.'});
+  toast('Enviado. Puntuación: '+(score+bonus),'ok');
   studentPanel();
 }
