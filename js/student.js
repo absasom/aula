@@ -136,7 +136,10 @@ async function submitTest(testId){
     return document.getElementById('q'+i).value;
   });
   let score = 0;
-  qs.forEach((q,i)=>{ if(q.type==='test' && answers[i]===q.correct) score += Number(q.points); });
+  qs.forEach((q,i)=>{
+    if(q.type==='test' && answers[i]===q.correct) score += Number(q.points);
+    if(q.type==='libre' && normalizeText(answers[i]) === normalizeText(q.correct_text)) score += Number(q.points);
+  });
   let bonus = 0;
   if(type==='olimpiada'){
     const {data:count} = await sb.from('test_attempts').select('id',{count:'exact'}).eq('test_id', testId);

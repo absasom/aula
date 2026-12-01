@@ -8,3 +8,6 @@ async function hashPassword(pw){
   const salt = 'curso2026';
   return await sha256(salt + pw);
 }
+function normalizeText(t){
+  return (t||'').toString().trim().toLowerCase().replace(/\s+/g,' ');
+}

@@ -12,10 +12,13 @@ create table if not exists students (
   name text not null,
   course_id uuid references courses(id),
   password_hash text,
+  avatar_url text,
   must_change_password boolean default true,
   active boolean default true,
   created_at timestamptz default now()
 );
+
+alter table students add column if not exists avatar_url text;
 
 create table if not exists app_config (
   key text primary key,
@@ -93,9 +96,12 @@ create table if not exists test_questions (
   type text check (type in ('test','libre')),
   options jsonb default '[]',
   correct int,
+  correct_text text,
   points numeric default 1,
   created_at timestamptz default now()
 );
+
+alter table test_questions add column if not exists correct_text text;
 
 create table if not exists test_attempts (
   id uuid primary key default gen_random_uuid(),
@@ -121,9 +127,12 @@ create table if not exists exam_questions (
   type text check (type in ('test','libre')),
   options jsonb default '[]',
   correct int,
+  correct_text text,
   points numeric default 1,
   created_at timestamptz default now()
 );
+
+alter table exam_questions add column if not exists correct_text text;
 
 create table if not exists exam_sessions (
   id uuid primary key default gen_random_uuid(),

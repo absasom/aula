@@ -74,7 +74,10 @@ async function submitExam(examId){
     return document.getElementById('eq'+i).value;
   });
   let auto = 0;
-  qs.forEach((q,i)=>{ if(q.type==='test' && answers[i]===q.correct) auto += Number(q.points); });
+  qs.forEach((q,i)=>{
+    if(q.type==='test' && answers[i]===q.correct) auto += Number(q.points);
+    if(q.type==='libre' && normalizeText(answers[i]) === normalizeText(q.correct_text)) auto += Number(q.points);
+  });
   const {error} = await sb.from('exam_responses').insert({exam_id:examId, student_id:s.id, answers, auto_score:auto, final_score:auto, provisional:true});
   if(error) return toast('Error al entregar','err');
   await sb.from('notifications').insert({student_id:s.id, text:'Examen entregado. Nota provisional: '+auto});

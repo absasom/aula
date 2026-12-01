@@ -38,7 +38,11 @@
 - Tests normales: a tiempo libre, sin puntos extra.
 - Olimpiadas: solo los 5 primeros en completar obtienen puntos.
 
-## 8. Seguridad
+## 8. Preguntas libres
+- El profesor pone una "Respuesta válida" oculta para el alumno.
+- La corrección automática compara la respuesta del alumno con esa respuesta válida (normalizando espacios y mayúsculas).
+
+## 9. Seguridad
 - Este MVP usa políticas RLS permisivas para funcionar sin backend propio.
 - Para producción real, protege las operaciones de profesor con Edge Functions + service role key.
 - No compartas la service_role key en el frontend.

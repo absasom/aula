@@ -231,21 +231,36 @@ async function manageTest(id){
   const {data:qs} = await sb.from('test_questions').select('*').eq('test_id',id).order('created_at');
   p.innerHTML = `<div class="card"><h2>Preguntas de: ${test.title}</h2>
     <textarea id="qprompt" placeholder="Enunciado (LaTeX ok)"></textarea>
-    <select id="qtype"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
-    <input id="qopts" placeholder="Opciones separadas por | (solo tipo test)">
-    <input id="qcorrect" type="number" placeholder="Índice correcta (0,1,2...)">
+    <select id="qtype" onchange="toggleQFields()"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
+    <div id="qtestfields">
+      <input id="qopts" placeholder="Opciones separadas por | (solo tipo test)">
+      <input id="qcorrect" type="number" placeholder="Índice correcta (0,1,2...)">
+    </div>
+    <div id="qfreefields" class="hidden">
+      <input id="qvalid" placeholder="Respuesta válida (no se muestra al alumno)">
+    </div>
     <input id="qpoints" type="number" placeholder="Puntos">
     <button onclick="addQuestion('${id}')">Añadir pregunta</button></div>
   <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
   <button onclick="loadTeacherTab('${test.type==='olimpiada'?'olimpiadas':'tests'}')">Volver</button>`;
   renderLatex(p);
 }
+function toggleQFields(){
+  const t=document.getElementById('qtype').value;
+  document.getElementById('qtestfields').classList.toggle('hidden', t!=='test');
+  document.getElementById('qfreefields').classList.toggle('hidden', t!=='libre');
+}
 async function addQuestion(testId){
   const prompt=document.getElementById('qprompt').value, type=document.getElementById('qtype').value;
-  const opts=document.getElementById('qopts').value.split('|').map(x=>x.trim()).filter(Boolean);
-  const correct=parseInt(document.getElementById('qcorrect').value)||0;
   const points=parseFloat(document.getElementById('qpoints').value)||1;
-  await sb.from('test_questions').insert({test_id:testId, prompt, type, options:type==='test'?opts:[], correct, points});
+  let opts=[], correct=0, correctText=null;
+  if(type==='test'){
+    opts=document.getElementById('qopts').value.split('|').map(x=>x.trim()).filter(Boolean);
+    correct=parseInt(document.getElementById('qcorrect').value)||0;
+  } else {
+    correctText=document.getElementById('qvalid').value;
+  }
+  await sb.from('test_questions').insert({test_id:testId, prompt, type, options:opts, correct, correct_text:correctText, points});
   manageTest(testId);
 }
 async function delQuestion(qid, testId){ await sb.from('test_questions').delete().eq('id',qid); manageTest(testId); }
@@ -271,9 +286,15 @@ async function manageExam(id){
     <button class="warn" onclick="copyExamLink('${id}')">Copiar enlace del examen</button>
     <button onclick="loadTeacherTab('exams')">Volver</button></div>
   <div class="card"><h2>Añadir pregunta</h2><textarea id="eprompt" placeholder="Enunciado"></textarea>
-    <select id="etype"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
-    <input id="eopts" placeholder="Opciones separadas por |">
-    <input id="ecorrect" type="number" placeholder="Índice correcta"><input id="epoints" type="number" placeholder="Puntos">
+    <select id="etype" onchange="toggleEFields()"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
+    <div id="etestfields">
+      <input id="eopts" placeholder="Opciones separadas por |">
+      <input id="ecorrect" type="number" placeholder="Índice correcta">
+    </div>
+    <div id="efreefields" class="hidden">
+      <input id="evalid" placeholder="Respuesta válida (no se muestra al alumno)">
+    </div>
+    <input id="epoints" type="number" placeholder="Puntos">
     <button onclick="addExamQuestion('${id}')">Añadir</button></div>
   <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
   <div class="card"><h2>Conectados</h2><div class="grid">${(sessions||[]).map(s=>`<div class="card"><b>${s.students?s.students.name:''}</b><p>${s.students?s.students.code:''}</p><p>${s.authorized?'Autorizado':'Pendiente'}</p></div>`).join('')}</div></div>
@@ -281,12 +302,22 @@ async function manageExam(id){
   ${(responses||[]).map(r=>`<tr><td>${r.students?r.students.name:''}</td><td>${r.auto_score}</td><td><input id="fs${r.id}" type="number" value="${r.final_score??''}" style="width:70px"></td><td>${r.provisional?'Sí':'No'}</td>
   <td><button class="small ok" onclick="setFinalScore('${r.id}')">Fijar nota</button><button class="small danger" onclick="delResponse('${r.id}','${id}')">Borrar respuesta</button></td></tr>`).join('')}</table></div>`;
 }
+function toggleEFields(){
+  const t=document.getElementById('etype').value;
+  document.getElementById('etestfields').classList.toggle('hidden', t!=='test');
+  document.getElementById('efreefields').classList.toggle('hidden', t!=='libre');
+}
 async function addExamQuestion(examId){
   const prompt=document.getElementById('eprompt').value, type=document.getElementById('etype').value;
-  const opts=document.getElementById('eopts').value.split('|').map(x=>x.trim()).filter(Boolean);
-  const correct=parseInt(document.getElementById('ecorrect').value)||0;
   const points=parseFloat(document.getElementById('epoints').value)||1;
-  await sb.from('exam_questions').insert({exam_id:examId, prompt, type, options:type==='test'?opts:[], correct, points});
+  let opts=[], correct=0, correctText=null;
+  if(type==='test'){
+    opts=document.getElementById('eopts').value.split('|').map(x=>x.trim()).filter(Boolean);
+    correct=parseInt(document.getElementById('ecorrect').value)||0;
+  } else {
+    correctText=document.getElementById('evalid').value;
+  }
+  await sb.from('exam_questions').insert({exam_id:examId, prompt, type, options:opts, correct, correct_text:correctText, points});
   manageExam(examId);
 }
 async function delExamQuestion(qid, examId){ await sb.from('exam_questions').delete().eq('id',qid); manageExam(examId); }
