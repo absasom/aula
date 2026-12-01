@@ -40,7 +40,7 @@ th,td{padding:8px;text-align:left;border-bottom:1px solid var(--border);font-siz
 .stat b{font-size:26px;color:var(--purple)}
 #toast{position:fixed;bottom:20px;right:20px;z-index:999}
 .toast-msg{background:#fff;border:1px solid var(--border);padding:12px 18px;border-radius:10px;margin-top:8px;box-shadow:var(--shadow)}
-.toast-msg.ok{border-left:4px solid var(--green)}.toast-msg.err{border-left:4px solid var(--danger)}
+.toast-msg.ok{border-left:4px solid var(--green)}.toast-msg.err{border-left:4px solid var(--red)}
 video{width:200px;border-radius:10px;background:#000}
 .hidden{display:none}
 a{color:var(--purple)}
@@ -49,3 +49,4 @@ a{color:var(--purple)}
 .lms-item .title{font-weight:700;color:var(--purple)}
 .lms-item .body{margin-top:8px;display:none}
 .lms-item.open .body{display:block}
+.skin-img{width:60px;height:60px;border-radius:10px;object-fit:cover;margin-right:8px}

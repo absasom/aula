@@ -66,9 +66,12 @@ create table if not exists rewards (
   name text,
   type text check (type in ('skin','benefit')),
   cost int default 0,
+  image_url text,
   active boolean default true,
   created_at timestamptz default now()
 );
+
+alter table rewards add column if not exists image_url text;
 
 create table if not exists redemptions (
   id uuid primary key default gen_random_uuid(),
@@ -227,3 +230,16 @@ create policy "anon all" on grades for all using (true) with check (true);
 create policy "anon all" on discipline for all using (true) with check (true);
 create policy "anon all" on notifications for all using (true) with check (true);
 create policy "anon all" on recovery_requests for all using (true) with check (true);
+
+-- Políticas de Storage para que se puedan subir y ver fotos
+create policy "Permitir subidas anon"
+on storage.objects
+for insert
+to anon, authenticated
+with check (bucket_id = 'archivos');
+
+create policy "Permitir lectura anon"
+on storage.objects
+for select
+to anon, authenticated
+using (bucket_id = 'archivos');

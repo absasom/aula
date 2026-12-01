@@ -47,7 +47,7 @@ async function startExamCamera(examId, student){
       await sb.storage.from('archivos').upload(path, blob, {upsert:true});
     }, 20000);
   }catch(e){ toast('No se pudo acceder a la cámara','err'); }
-  const {data:qs} = await sb.from('exam_questions').select('*').eq('exam_id',examId).order('created_at');
+  const {data:qs} = await sb.from('exam_questions').select('*').eq('exam_id',examId).order('created_at',{ascending:true});
   const qd = document.getElementById('examq');
   qs.forEach((q,i)=>{
     let html = `<div class="card"><b>${i+1}. ${q.prompt}</b><br>`;

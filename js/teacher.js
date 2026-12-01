@@ -143,15 +143,19 @@ async function loadTeacherTab(tab){
   }
   if(tab==='canjes'){
     const {data:rewards} = await sb.from('rewards').select('*').order('created_at',{ascending:false});
-    const {data:redemptions} = await sb.from('redemptions').select('*, students(name), rewards(name,type)').eq('status','pendiente').order('created_at',{ascending:false});
+    const {data:redemptions} = await sb.from('redemptions').select('*, students(name), rewards(name,type,image_url)').eq('status','pendiente').order('created_at',{ascending:false});
     p.innerHTML = `<div class="card"><h2>🎁 Crear canje (skin o beneficio)</h2>
       <input id="rwname" placeholder="Nombre del canje">
-      <select id="rwtype"><option value="skin">Skin</option><option value="benefit">Beneficio</option></select>
+      <select id="rwtype" onchange="toggleRwFields()"><option value="skin">Skin</option><option value="benefit">Beneficio</option></select>
+      <div id="rwskinfields">
+        <input type="file" id="rwimage" accept="image/*">
+        <p>Esta foto se usará como foto de perfil del alumno al canjear la skin.</p>
+      </div>
       <input id="rwcost" type="number" placeholder="Coste en puntos">
       <button onclick="addReward()">Crear canje</button></div>
-    <div class="card"><h2>Canjes disponibles</h2>${(rewards||[]).map(r=>`<div class="lms-item"><div class="title">🎁 ${r.name}</div> — ${r.type} — ${r.cost} pts
+    <div class="card"><h2>Canjes disponibles</h2>${(rewards||[]).map(r=>`<div class="lms-item">${r.image_url?`<img class="skin-img" src="${r.image_url}">`:''}<div class="title">🎁 ${r.name}</div> — ${r.type} — ${r.cost} pts
       <button class="small danger" onclick="delReward('${r.id}')">Borrar</button></div>`).join('')||'<p>No hay canjes creados.</p>'}</div>
-    <div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="lms-item"><div class="title">⏳ ${r.students?r.students.name:''}</div> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
+    <div class="card"><h2>Canjes pendientes</h2>${(redemptions||[]).map(r=>`<div class="lms-item">${r.rewards&&r.rewards.image_url?`<img class="skin-img" src="${r.rewards.image_url}">`:''}<div class="title">⏳ ${r.students?r.students.name:''}</div> — ${r.rewards?r.rewards.name:''} (${r.rewards?r.rewards.type:''})
       <button class="small ok" onclick="resolveRedemption('${r.id}','aprobado')">Aprobar</button>
       <button class="small danger" onclick="resolveRedemption('${r.id}','rechazado')">Rechazar</button></div>`).join('')||'<p>No hay canjes pendientes.</p>'}</div>`;
   }
@@ -165,6 +169,10 @@ async function loadTeacherTab(tab){
   }
 }
 
+function toggleRwFields(){
+  const t=document.getElementById('rwtype').value;
+  document.getElementById('rwskinfields').classList.toggle('hidden', t!=='skin');
+}
 async function addCourse(){ const n=document.getElementById('cname').value; if(!n) return; await sb.from('courses').insert({name:n}); toast('Curso creado','ok'); loadTeacherTab('cursos'); }
 async function addStudent(){
   const name=document.getElementById('sname').value, code=document.getElementById('scode').value, course=document.getElementById('scourse').value;
@@ -228,7 +236,8 @@ async function delTest(id){ await sb.from('tests').delete().eq('id',id); loadTea
 async function manageTest(id){
   const p = document.getElementById('tpanel');
   const {data:test} = await sb.from('tests').select('*').eq('id',id).single();
-  const {data:qs} = await sb.from('test_questions').select('*').eq('test_id',id).order('created_at');
+  const {data:qs, error:qErr} = await sb.from('test_questions').select('*').eq('test_id',id).order('created_at',{ascending:true});
+  if(qErr) toast('Error al cargar preguntas: '+qErr.message,'err');
   p.innerHTML = `<div class="card"><h2>Preguntas de: ${test.title}</h2>
     <textarea id="qprompt" placeholder="Enunciado (LaTeX ok)"></textarea>
     <select id="qtype" onchange="toggleQFields()"><option value="test">Tipo test</option><option value="libre">Campo libre</option></select>
@@ -241,7 +250,7 @@ async function manageTest(id){
     </div>
     <input id="qpoints" type="number" placeholder="Puntos">
     <button onclick="addQuestion('${id}')">Añadir pregunta</button></div>
-  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')||'<p>No hay preguntas.</p>'}</div>
   <button onclick="loadTeacherTab('${test.type==='olimpiada'?'olimpiadas':'tests'}')">Volver</button>`;
   renderLatex(p);
 }
@@ -260,7 +269,9 @@ async function addQuestion(testId){
   } else {
     correctText=document.getElementById('qvalid').value;
   }
-  await sb.from('test_questions').insert({test_id:testId, prompt, type, options:opts, correct, correct_text:correctText, points});
+  const {error} = await sb.from('test_questions').insert({test_id:testId, prompt, type, options:opts, correct, correct_text:correctText, points});
+  if(error){ toast('Error al guardar la pregunta: '+error.message,'err'); return; }
+  toast('Pregunta añadida','ok');
   manageTest(testId);
 }
 async function delQuestion(qid, testId){ await sb.from('test_questions').delete().eq('id',qid); manageTest(testId); }
@@ -275,7 +286,8 @@ async function delExam(id){ await sb.from('exams').delete().eq('id',id); loadTea
 async function manageExam(id){
   const p = document.getElementById('tpanel');
   const {data:exam} = await sb.from('exams').select('*').eq('id',id).single();
-  const {data:qs} = await sb.from('exam_questions').select('*').eq('exam_id',id).order('created_at');
+  const {data:qs, error:qErr} = await sb.from('exam_questions').select('*').eq('exam_id',id).order('created_at',{ascending:true});
+  if(qErr) toast('Error al cargar preguntas: '+qErr.message,'err');
   const {data:sessions} = await sb.from('exam_sessions').select('*, students(name,code)').eq('exam_id',id).order('created_at',{ascending:false});
   const {data:responses} = await sb.from('exam_responses').select('*, students(name,code)').eq('exam_id',id).order('created_at',{ascending:false});
   const connected = (sessions||[]).filter(s=>s.authorized).length;
@@ -296,7 +308,7 @@ async function manageExam(id){
     </div>
     <input id="epoints" type="number" placeholder="Puntos">
     <button onclick="addExamQuestion('${id}')">Añadir</button></div>
-  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')}</div>
+  <div class="card"><h2>Preguntas</h2>${(qs||[]).map((q,i)=>`<div class="lms-item"><div class="title">${i+1}. ${q.prompt}</div><p>${q.type} — ${q.points} pts</p><button class="small danger" onclick="delExamQuestion('${q.id}','${id}')">Borrar</button></div>`).join('')||'<p>No hay preguntas.</p>'}</div>
   <div class="card"><h2>Conectados</h2><div class="grid">${(sessions||[]).map(s=>`<div class="card"><b>${s.students?s.students.name:''}</b><p>${s.students?s.students.code:''}</p><p>${s.authorized?'Autorizado':'Pendiente'}</p></div>`).join('')}</div></div>
   <div class="card"><h2>Respuestas y notas</h2><table><tr><th>Alumno</th><th>Auto</th><th>Final</th><th>Provisional</th><th>Acciones</th></tr>
   ${(responses||[]).map(r=>`<tr><td>${r.students?r.students.name:''}</td><td>${r.auto_score}</td><td><input id="fs${r.id}" type="number" value="${r.final_score??''}" style="width:70px"></td><td>${r.provisional?'Sí':'No'}</td>
@@ -317,7 +329,9 @@ async function addExamQuestion(examId){
   } else {
     correctText=document.getElementById('evalid').value;
   }
-  await sb.from('exam_questions').insert({exam_id:examId, prompt, type, options:opts, correct, correct_text:correctText, points});
+  const {error} = await sb.from('exam_questions').insert({exam_id:examId, prompt, type, options:opts, correct, correct_text:correctText, points});
+  if(error){ toast('Error al guardar la pregunta: '+error.message,'err'); return; }
+  toast('Pregunta añadida','ok');
   manageExam(examId);
 }
 async function delExamQuestion(qid, examId){ await sb.from('exam_questions').delete().eq('id',qid); manageExam(examId); }
@@ -349,15 +363,28 @@ async function addDiscipline(){
 }
 async function delDiscipline(id){ await sb.from('discipline').delete().eq('id',id); loadTeacherTab('actitud'); }
 async function resolveRedemption(id, status){
+  const {data:r} = await sb.from('redemptions').select('student_id, reward_id, rewards(name,type,image_url)').eq('id',id).single();
   await sb.from('redemptions').update({status}).eq('id',id);
-  const {data:r} = await sb.from('redemptions').select('student_id, rewards(name)').eq('id',id).single();
-  await sb.from('notifications').insert({student_id:r.student_id, text:'Canje '+r.rewards.name+': '+status});
+  if(status==='aprobado' && r.rewards && r.rewards.type==='skin' && r.rewards.image_url){
+    await sb.from('students').update({avatar_url:r.rewards.image_url}).eq('id', r.student_id);
+    await sb.from('notifications').insert({student_id:r.student_id, text:'Tu skin "'+r.rewards.name+'" se ha aplicado como foto de perfil.'});
+  } else {
+    await sb.from('notifications').insert({student_id:r.student_id, text:'Canje '+r.rewards.name+': '+status});
+  }
   loadTeacherTab('canjes');
 }
 async function addReward(){
   const name=document.getElementById('rwname').value, type=document.getElementById('rwtype').value, cost=parseInt(document.getElementById('rwcost').value)||0;
+  const file=document.getElementById('rwimage').files[0];
   if(!name) return toast('Pon un nombre','err');
-  await sb.from('rewards').insert({name, type, cost});
+  const {data, error} = await sb.from('rewards').insert({name, type, cost}).select().single();
+  if(error) return toast('Error al crear canje','err');
+  if(type==='skin' && file){
+    const path = 'skins/'+data.id+'/'+file.name;
+    await sb.storage.from('archivos').upload(path, file, {upsert:true});
+    const {data:url} = sb.storage.from('archivos').getPublicUrl(path);
+    await sb.from('rewards').update({image_url:url.publicUrl}).eq('id', data.id);
+  }
   toast('Canje creado','ok'); loadTeacherTab('canjes');
 }
 async function delReward(id){ await sb.from('rewards').delete().eq('id',id); loadTeacherTab('canjes'); }

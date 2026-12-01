@@ -64,9 +64,9 @@ async function loadStudentTab(tab){
   if(tab==='puntos'){
     const {data:ledger} = await sb.from('points_ledger').select('*').eq('student_id', s.id).order('created_at',{ascending:false});
     const {data:rewards} = await sb.from('rewards').select('*').eq('active',true);
-    const {data:redemptions} = await sb.from('redemptions').select('*, rewards(name,type)').eq('student_id', s.id).order('created_at',{ascending:false});
+    const {data:redemptions} = await sb.from('redemptions').select('*, rewards(name,type,image_url)').eq('student_id', s.id).order('created_at',{ascending:false});
     const total = (ledger||[]).reduce((a,b)=>a+b.delta,0);
-    p.innerHTML = `<div class="card"><h2>⭐ Puntos: ${total}</h2><h3>Canjear</h3><div class="grid">${(rewards||[]).map(r=>`<div class="card"><b>${r.name}</b><p>${r.type==='skin'?'Skin (se aplica solo)':'Beneficio (requiere permiso)'}</p><p>Coste: ${r.cost} pts</p><button onclick="redeem('${r.id}')" ${total>=r.cost?'':'disabled'}>Canjear</button></div>`).join('')}</div></div>
+    p.innerHTML = `<div class="card"><h2>⭐ Puntos: ${total}</h2><h3>Canjear</h3><div class="grid">${(rewards||[]).map(r=>`<div class="card">${r.image_url?`<img class="skin-img" src="${r.image_url}">`:''}<b>${r.name}</b><p>${r.type==='skin'?'Skin (se aplica como foto de perfil al canjear)':'Beneficio (requiere permiso)'}</p><p>Coste: ${r.cost} pts</p><button onclick="redeem('${r.id}')" ${total>=r.cost?'':'disabled'}>Canjear</button></div>`).join('')}</div></div>
     <div class="card"><h3>Mis canjes</h3>${(redemptions||[]).map(r=>`<p>${r.rewards?r.rewards.name:''} — <span class="badge ${r.status==='aprobado'?'ok':r.status==='rechazado'?'danger':'warn'}">${r.status}</span></p>`).join('')||'<p>Sin canjes.</p>'}</div>
     <div class="card"><h3>Historial de puntos</h3>${(ledger||[]).map(l=>`<p>${l.delta>0?'+':''}${l.delta} — ${l.reason}</p>`).join('')||'<p>Sin movimientos.</p>'}</div>`;
   }
@@ -105,7 +105,7 @@ async function redeem(rewardId){
 async function startTest(testId){
   const s = getSession();
   const {data:test} = await sb.from('tests').select('*').eq('id', testId).single();
-  const {data:qs} = await sb.from('test_questions').select('*').eq('test_id', testId).order('created_at');
+  const {data:qs} = await sb.from('test_questions').select('*').eq('test_id', testId).order('created_at',{ascending:true});
   const {data:existing} = await sb.from('test_attempts').select('*').eq('test_id', testId).eq('student_id', s.id).maybeSingle();
   if(existing) return toast('Ya has realizado este test','err');
   const p = document.getElementById('spanel');
