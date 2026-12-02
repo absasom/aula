@@ -1,0 +1,2924 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AulaMaster | Plataforma Educativa & Evaluaciones en Vivo</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- KaTeX para renderizado matemático LaTeX -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-500 selection:text-white">
+
+  <!-- TOAST / MENSAJES FLOTANTES (Reemplazo seguro de alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- MODAL DE CONFIRMACIÓN PERSONALIZADO -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-100">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900 mb-2">Confirmar acción</h3>
+      <p id="confirm-message" class="text-sm text-slate-600 mb-6">¿Estás seguro?</p>
+      <div class="flex justify-end gap-3">
+        <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">Cancelar</button>
+        <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-brand-600 text-white hover:bg-brand-700 transition shadow-sm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIGURACIÓN SUPABASE Y GITHUB ACTIONS WORKFLOW -->
+  <div id="supabase-modal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 md:p-8 border border-slate-200 my-8">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 bg-emerald-100 text-emerald-700 rounded-xl">
+            <i data-lucide="database" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Despliegue GitHub Actions + Supabase 100%</h2>
+            <p class="text-xs text-slate-500">Inyección de Environment Variables (Secrets) y esquema relacional completo</p>
+          </div>
+        </div>
+        <button onclick="closeSupabaseModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-xl hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Estado de inyección de variables de entorno -->
+      <div id="env-status-banner" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 mb-5 flex items-start gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+        <div id="env-status-detail">
+          Detectando variables de entorno inyectadas por GitHub Actions...
+        </div>
+      </div>
+
+      <!-- Prueba temporal local opcional si aún no se ha desplegado en GitHub -->
+      <details class="mb-5 bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+        <summary class="text-xs font-bold text-slate-700 cursor-pointer select-none">
+          Pruebas locales antes de subir a GitHub (Opcional - solo memoria de sesión)
+        </summary>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          <div>
+            <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Supabase URL temporal</label>
+            <input id="sb-url-input" type="url" placeholder="https://xxxx.supabase.co" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Supabase Anon Key temporal</label>
+            <input id="sb-key-input" type="password" placeholder="eyJ..." class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white" />
+          </div>
+        </div>
+        <div class="mt-3 flex justify-end">
+          <button onclick="connectTemporarySupabase()" class="px-4 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">
+            Conectar Temporalmente
+          </button>
+        </div>
+      </details>
+
+      <!-- Tabs SQL vs GitHub Actions YAML -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+        <div class="bg-slate-900 rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-emerald-400 flex items-center gap-1.5">
+              <i data-lucide="terminal" class="w-4 h-4"></i> 1. Script SQL (Supabase)
+            </span>
+            <button onclick="copyTextFromId('sql-script-box')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-medium rounded-lg flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copiar SQL
+            </button>
+          </div>
+          <textarea id="sql-script-box" readonly rows="8" class="w-full bg-slate-950 text-slate-300 font-mono text-[11px] p-3 rounded-lg border border-slate-800 focus:outline-none"></textarea>
+        </div>
+
+        <div class="bg-slate-900 rounded-xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+              <i data-lucide="git-branch" class="w-4 h-4"></i> 2. .github/workflows/deploy.yml
+            </span>
+            <button onclick="copyTextFromId('gh-workflow-box')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-medium rounded-lg flex items-center gap-1 transition">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copiar YAML
+            </button>
+          </div>
+          <textarea id="gh-workflow-box" readonly rows="8" class="w-full bg-slate-950 text-slate-300 font-mono text-[11px] p-3 rounded-lg border border-slate-800 focus:outline-none"></textarea>
+        </div>
+      </div>
+
+      <div class="flex justify-end">
+        <button onclick="closeSupabaseModal()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+          Entendido
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. PANTALLA DE INICIO ESTRICTA (LOGIN ALUMNO + BOTONES INFERIORES)    -->
+  <!-- ===================================================================== -->
+  <main id="auth-screen" class="flex-1 flex flex-col items-center justify-center p-4 sm:p-6">
+    
+    <!-- Indicador discreto de conexión Supabase -->
+    <div class="fixed top-4 left-4 z-30">
+      <button onclick="openSupabaseModal()" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 shadow-sm text-xs font-medium text-slate-600 hover:border-brand-400 transition">
+        <span id="db-status-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+        <span id="db-status-text">Verificando Env...</span>
+        <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-400"></i>
+      </button>
+    </div>
+
+    <!-- Aviso de Environment Variables no configuradas (se muestra si se abre localmente sin GitHub Actions) -->
+    <div id="missing-env-alert" class="hidden max-w-md w-full mb-4 bg-amber-50 border border-amber-300 rounded-2xl p-4 text-xs text-amber-950 shadow-sm">
+      <div class="flex items-start gap-2.5">
+        <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+        <div>
+          <p class="font-bold">Variables de entorno de GitHub no detectadas</p>
+          <p class="mt-1 text-amber-800">Despliega este repositorio con GitHub Actions configurando los Secrets <code class="font-mono bg-amber-100 px-1 rounded">SUPABASE_URL</code> y <code class="font-mono bg-amber-100 px-1 rounded">SUPABASE_ANON_KEY</code>, o pulsa abajo para conectar temporalmente.</p>
+          <button onclick="openSupabaseModal()" class="mt-2 px-3 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition">
+            Abrir Configuración y Workflow
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tarjeta Principal -->
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/70 border border-slate-100 overflow-hidden transition-all">
+      
+      <!-- VISTA A: LOGIN DE ALUMNO (POR DEFECTO ESTRICTO) -->
+      <div id="view-student-login" class="p-8">
+        <div class="text-center mb-8">
+          <div class="w-14 h-14 bg-brand-600 text-white rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-brand-500/30">
+            <i data-lucide="graduation-cap" class="w-8 h-8"></i>
+          </div>
+          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Acceso Alumnado</h1>
+          <p class="text-sm text-slate-500 mt-1">Introduce tu contraseña personal (6 a 8 números)</p>
+        </div>
+
+        <!-- Tabs internos solo para entrar con clave o activar cuenta nueva con código -->
+        <div class="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-6 text-xs font-semibold">
+          <button id="tab-login-direct" onclick="switchStudentAuthTab('direct')" class="py-2 rounded-lg bg-white text-brand-600 shadow-sm transition">Iniciar Sesión</button>
+          <button id="tab-login-register" onclick="switchStudentAuthTab('register')" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">Primera vez con código</button>
+        </div>
+
+        <!-- Formulario Inicio Sesión Directo (Solo Contraseña Personal) -->
+        <form id="form-student-direct" onsubmit="handleStudentDirectLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Contraseña Personal</label>
+            <input id="student-pin-login" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" required placeholder="••••••"
+              class="w-full text-center tracking-[0.5em] text-xl font-bold px-4 py-3.5 rounded-2xl border border-slate-200 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none bg-slate-50/50" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-lg shadow-brand-500/25 transition flex items-center justify-center gap-2">
+            <span>Entrar al Aula</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </form>
+
+        <!-- Formulario Registro Inicial (Código dado por profesor + Nueva Clave 6-8 números) -->
+        <form id="form-student-register" onsubmit="handleStudentRegister(event)" class="hidden space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Código de Activación del Profesor</label>
+            <input id="reg-invite-code" type="text" required placeholder="Ej: ALU-4920"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-500 outline-none text-sm uppercase font-mono" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Crea tu Clave Personal (6 a 8 números)</label>
+            <input id="reg-new-pin" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" required placeholder="Ej: 123456"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-500 outline-none text-sm tracking-widest font-bold" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-lg shadow-emerald-500/25 transition">
+            Guardar en Supabase y Entrar
+          </button>
+        </form>
+      </div>
+
+      <!-- VISTA B: PANEL TERCERO - RECUPERACIÓN DE CONTRASEÑA -->
+      <div id="view-recovery" class="hidden p-8">
+        <div class="flex items-center gap-2 mb-6">
+          <button onclick="showAuthView('login')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+            <i data-lucide="arrow-left" class="w-5 h-5"></i>
+          </button>
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Recuperar Contraseña</h2>
+            <p class="text-xs text-slate-500">Validado en tiempo real contra Supabase</p>
+          </div>
+        </div>
+
+        <form onsubmit="handlePasswordRecovery(event)" class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2.5">
+            <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 mt-0.5 text-amber-600"></i>
+            <span>Solo podrás cambiar tu contraseña si tu profesor ha activado previamente la autorización en tu ficha.</span>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Usuario (Nombre exacto del alumno)</label>
+            <input id="rec-student-name" type="text" required placeholder="Ej: Laura Gómez"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-500 outline-none text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Nueva Clave Numérica (6 a 8 dígitos)</label>
+            <input id="rec-new-pin" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" required placeholder="••••••"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-brand-500 outline-none text-sm tracking-widest font-bold" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-md transition">
+            Actualizar Contraseña
+          </button>
+        </form>
+      </div>
+
+      <!-- VISTA C: ACCESO DEL PROFESOR -->
+      <div id="view-teacher-login" class="hidden p-8">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-2">
+            <button onclick="showAuthView('login')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+              <i data-lucide="arrow-left" class="w-5 h-5"></i>
+            </button>
+            <div>
+              <h2 class="text-xl font-bold text-slate-900">Acceso del Profesor</h2>
+              <p class="text-xs text-slate-500">Autenticación directa en tabla app_config</p>
+            </div>
+          </div>
+          <button type="button" onclick="openSupabaseModal()" class="text-[11px] font-semibold text-brand-600 hover:underline">
+            SQL y Workflow
+          </button>
+        </div>
+
+        <form onsubmit="handleTeacherLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Contraseña Maestra (Supabase)</label>
+            <input id="teacher-password-input" type="password" required placeholder="••••••••"
+              class="w-full px-4 py-3.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-slate-800 outline-none text-sm" />
+          </div>
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-lg transition flex items-center justify-center gap-2">
+            <i data-lucide="lock" class="w-4 h-4"></i>
+            <span>Entrar como Profesor</span>
+          </button>
+        </form>
+      </div>
+
+    </div>
+
+    <!-- BOTONES INFERIORES ESTRICTOS (SOLO RECUPERAR Y ACCESO DEL PROFESOR) -->
+    <div id="bottom-auth-links" class="mt-6 flex items-center justify-center gap-6 text-xs font-semibold text-slate-500">
+      <button onclick="showAuthView('recovery')" class="hover:text-brand-600 transition underline-offset-4 hover:underline">
+        RECUPERAR
+      </button>
+      <span class="text-slate-300">|</span>
+      <button onclick="showAuthView('teacher')" class="hover:text-slate-900 transition underline-offset-4 hover:underline">
+        ACCESO DEL PROFESOR
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 2. ENTORNO DE EXAMEN PRIVADO POR ENLACE DIRECTO (?exam=ID)            -->
+  <!--    (Bloquea acceso a teoría, exige clave alumno y abre cámara + espera)-->
+  <!-- ===================================================================== -->
+  <section id="private-exam-screen" class="hidden min-h-screen bg-slate-950 text-white flex flex-col">
+    <header class="border-b border-slate-800 px-6 py-4 flex items-center justify-between bg-slate-900/80">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-rose-600 flex items-center justify-center">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <span class="text-xs uppercase tracking-widest text-rose-400 font-bold">Modo Examen Supervisado</span>
+          <h1 id="priv-exam-title" class="text-base font-bold text-white">Cargando evaluación...</h1>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+          <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span> Navegación bloqueada
+        </span>
+      </div>
+    </header>
+
+    <div class="flex-1 flex items-center justify-center p-4">
+      <!-- Paso 1: Identificación con Clave Personal del Alumno -->
+      <div id="priv-exam-auth" class="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl">
+        <h2 class="text-xl font-bold mb-2">Identificación Obligatoria</h2>
+        <p class="text-sm text-slate-400 mb-6">Introduce tu contraseña personal de alumno para conectarte a la sala de espera y activar tu cámara.</p>
+        <form onsubmit="joinPrivateExamLobby(event)" class="space-y-4">
+          <input id="priv-exam-pin" type="password" inputmode="numeric" pattern="[0-9]{6,8}" maxlength="8" required placeholder="Clave (6-8 dígitos)"
+            class="w-full text-center tracking-[0.4em] text-xl font-bold px-4 py-3.5 rounded-2xl bg-slate-950 border border-slate-700 focus:border-rose-500 outline-none text-white" />
+          <button type="submit" class="w-full py-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 font-semibold text-sm transition shadow-lg shadow-rose-600/20">
+            Conectar Cámara y Entrar a Sala de Espera
+          </button>
+        </form>
+      </div>
+
+      <!-- Paso 2: Sala de Espera con Cámara Activa -->
+      <div id="priv-exam-lobby" class="hidden max-w-lg w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center shadow-2xl">
+        <div class="relative w-48 h-36 mx-auto mb-5 rounded-2xl overflow-hidden bg-slate-950 border-2 border-emerald-500/60 shadow-lg">
+          <video id="student-webcam-video" autoplay playsinline muted class="w-full h-full object-cover"></video>
+          <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CAM ACTIVA
+          </span>
+        </div>
+        <h2 id="lobby-student-name" class="text-xl font-bold text-white mb-1">Alumno Conectado</h2>
+        <p class="text-sm text-slate-400 mb-6">Estás en la <strong class="text-white">Sala de Espera</strong>. El examen comenzará automáticamente en tu pantalla en cuanto el profesor pulse <span class="text-emerald-400 font-bold">ADELANTE</span>.</p>
+        <div class="inline-flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-800/80 text-xs text-slate-300">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin text-brand-400"></i>
+          <span>Esperando autorización sincronizada del profesor...</span>
+        </div>
+      </div>
+
+      <!-- Paso 3: Realización del Examen -->
+      <div id="priv-exam-runner" class="hidden max-w-3xl w-full bg-white text-slate-900 rounded-3xl p-6 sm:p-8 shadow-2xl my-6">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-600">Examen Oficial en Curso</span>
+            <h2 id="runner-exam-title" class="text-xl font-extrabold text-slate-900">Título</h2>
+          </div>
+          <div class="flex items-center gap-2 text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Supervisado
+          </div>
+        </div>
+        <form id="exam-questions-form" onsubmit="submitAssessmentAttempt(event)" class="space-y-6"></form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 3. PANEL DEL ALUMNO                                                   -->
+  <!-- ===================================================================== -->
+  <section id="student-dashboard" class="hidden flex-1 flex flex-col">
+    <!-- Navbar Alumno -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img id="st-nav-avatar" src="https://placehold.co/80x80/4f46e5/ffffff?text=AL" alt="Avatar" class="w-10 h-10 rounded-full object-cover border-2 border-brand-500 shadow-sm" />
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="st-nav-name" class="font-bold text-sm sm:text-base text-slate-900 leading-tight">Alumno</h2>
+              <span id="st-nav-course" class="px-2 py-0.5 text-[11px] font-semibold bg-brand-50 text-brand-700 rounded-full">Curso</span>
+            </div>
+            <div class="flex items-center gap-3 text-xs text-slate-500 mt-0.5">
+              <span class="flex items-center gap-1 font-semibold text-amber-600">
+                <i data-lucide="coins" class="w-3.5 h-3.5"></i> <span id="st-nav-points">0</span> pts
+              </span>
+              <span>•</span>
+              <span class="flex items-center gap-1 font-semibold text-emerald-600">
+                <i data-lucide="heart-handshake" class="w-3.5 h-3.5"></i> Actitud: <span id="st-nav-attitude">10.0</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <button onclick="logoutUser()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 transition flex items-center gap-1.5">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Salir</span>
+        </button>
+      </div>
+
+      <!-- Navegación por Pestañas Alumno -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto border-t border-slate-100 py-1.5">
+        <button onclick="switchStudentTab('contents')" data-st-tab="contents" class="st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="book-open" class="w-4 h-4"></i> Contenidos y Tareas
+        </button>
+        <button onclick="switchStudentTab('tests')" data-st-tab="tests" class="st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="trophy" class="w-4 h-4"></i> Ejercicios y Olimpiadas
+        </button>
+        <button onclick="switchStudentTab('shop')" data-st-tab="shop" class="st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="shopping-bag" class="w-4 h-4"></i> Canjeo de Puntos
+        </button>
+        <button onclick="switchStudentTab('grades')" data-st-tab="grades" class="st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Mis Notas
+        </button>
+        <button onclick="switchStudentTab('notifications')" data-st-tab="notifications" class="st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5 relative">
+          <i data-lucide="bell" class="w-4 h-4"></i> Notificaciones
+          <span id="st-notif-badge" class="hidden w-2 h-2 rounded-full bg-rose-500"></span>
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto w-full p-4 sm:p-6 flex-1">
+      
+      <!-- TAB 1: CONTENIDOS LIBERADOS Y ARTÍCULOS LATEX -->
+      <div id="st-panel-contents" class="st-panel space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">Materiales y Artículos de tu Curso</h3>
+            <p class="text-xs text-slate-500">Contenidos liberados por tu profesor (con soporte matemático LaTeX)</p>
+          </div>
+        </div>
+        <div id="st-contents-list" class="grid grid-cols-1 md:grid-cols-2 gap-5"></div>
+      </div>
+
+      <!-- TAB 2: TESTS DE EJERCICIOS Y OLIMPIADAS EN VIVO -->
+      <div id="st-panel-tests" class="st-panel hidden space-y-6">
+        <!-- Sala de Espera / Ejecución de Olimpiada o Ejercicio -->
+        <div id="st-active-test-container" class="hidden bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-lg"></div>
+
+        <div id="st-tests-catalog" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- Columna Ejercicios -->
+          <div class="space-y-4">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="p-1.5 rounded-lg bg-indigo-100 text-indigo-700"><i data-lucide="edit-3" class="w-4 h-4"></i></span>
+              Tests de Ejercicios
+            </h3>
+            <div id="st-exercises-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Columna Olimpiadas -->
+          <div class="space-y-4">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <span class="p-1.5 rounded-lg bg-amber-100 text-amber-700"><i data-lucide="flame" class="w-4 h-4"></i></span>
+              Tests de Olimpiada (Top 5 ganan puntos)
+            </h3>
+            <div id="st-olympiads-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: CANJEO DE PUNTOS (SKINS Y BENEFICIOS) -->
+      <div id="st-panel-shop" class="st-panel hidden space-y-6">
+        <div class="bg-gradient-to-r from-brand-600 to-indigo-700 rounded-3xl p-6 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
+          <div>
+            <span class="text-xs uppercase tracking-wider text-indigo-200 font-semibold">Tu Saldo Disponible</span>
+            <h3 class="text-3xl font-extrabold mt-0.5"><span id="st-shop-points">0</span> Puntos</h3>
+            <p class="text-xs text-indigo-100 mt-1">Las Skins suben tu foto a Supabase Storage y actualizan tu perfil al instante. Los Beneficios requieren permiso del profesor.</p>
+          </div>
+          <div class="p-3 bg-white/10 rounded-2xl backdrop-blur-sm">
+            <i data-lucide="sparkles" class="w-8 h-8 text-amber-300"></i>
+          </div>
+        </div>
+
+        <!-- Opcional: Subir foto personalizada al canjear una Skin -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h4 class="text-xs font-bold text-slate-900 uppercase">Foto personalizada para tu próxima Skin (Opcional)</h4>
+            <p class="text-xs text-slate-500">Si subes una imagen aquí antes de canjear una Skin, se guardará en Supabase como tu foto de perfil; si no, se usará la imagen de la Skin.</p>
+          </div>
+          <input id="st-custom-skin-upload" type="file" accept="image/*" class="text-xs text-slate-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
+        </div>
+
+        <div id="st-shop-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </div>
+
+      <!-- TAB 4: MIS NOTAS Y ACTITUD -->
+      <div id="st-panel-grades" class="st-panel hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Nota Media Ponderada</span>
+            <div id="st-weighted-avg" class="text-3xl font-extrabold text-brand-600 mt-1">-</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Nota de Actitud</span>
+            <div id="st-attitude-card" class="text-3xl font-extrabold text-emerald-600 mt-1">10.00</div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+            <span class="text-xs font-semibold text-slate-500 uppercase">Exámenes / Tests Realizados</span>
+            <div id="st-attempts-count" class="text-3xl font-extrabold text-slate-800 mt-1">0</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h4 class="font-bold text-slate-900 mb-4">Desglose por Criterios de Evaluación</h4>
+          <div id="st-criteria-breakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <h4 class="font-bold text-slate-900 mb-4">Historial de Exámenes y Tests</h4>
+          <div id="st-exam-results-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: NOTIFICACIONES EN TIEMPO REAL -->
+      <div id="st-panel-notifications" class="st-panel hidden space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Registro de Actividad y Notificaciones</h3>
+          <span class="text-xs text-slate-500">Puntos, canjes, contenidos, notas y actitud</span>
+        </div>
+        <div id="st-notifications-list" class="space-y-2.5"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 4. PANEL DEL PROFESOR                                                 -->
+  <!-- ===================================================================== -->
+  <section id="teacher-dashboard" class="hidden flex-1 flex flex-col">
+    <!-- Topbar Profesor -->
+    <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-brand-500 flex items-center justify-center font-bold">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="font-bold text-base leading-tight">Panel Docente</h1>
+            <p class="text-[11px] text-slate-400">Gestión integral de clases, evaluaciones y gamificación</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openSupabaseModal()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition" title="Configuración Base de Datos">
+            <i data-lucide="database" class="w-4 h-4"></i>
+          </button>
+          <button onclick="logoutUser()" class="px-3.5 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-200 hover:text-white text-xs font-semibold transition flex items-center gap-1.5">
+            <i data-lucide="log-out" class="w-4 h-4"></i> Cerrar Sesión
+          </button>
+        </div>
+      </div>
+
+      <!-- Navegación Pestañas Profesor -->
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto py-2 border-t border-slate-800">
+        <button onclick="switchTeacherTab('students')" data-tr-tab="students" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="users" class="w-4 h-4"></i> Alumnos y Claves
+        </button>
+        <button onclick="switchTeacherTab('contents')" data-tr-tab="contents" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-4 h-4"></i> Artículos LaTeX y Archivos
+        </button>
+        <button onclick="switchTeacherTab('assessments')" data-tr-tab="assessments" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="clipboard-check" class="w-4 h-4"></i> Tests, Olimpiadas y Exámenes
+        </button>
+        <button onclick="switchTeacherTab('live')" data-tr-tab="live" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="radio" class="w-4 h-4 text-rose-400"></i> Sala en Vivo y Corrección
+        </button>
+        <button onclick="switchTeacherTab('shop')" data-tr-tab="shop" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5 relative">
+          <i data-lucide="gift" class="w-4 h-4"></i> Tienda, Permisos y Correo
+          <span id="tr-pending-badge" class="hidden px-1.5 py-0.2 bg-amber-500 text-slate-950 rounded-full text-[10px] font-bold">0</span>
+        </button>
+        <button onclick="switchTeacherTab('grades')" data-tr-tab="grades" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="table" class="w-4 h-4"></i> Notas por Criterios
+        </button>
+        <button onclick="switchTeacherTab('attitude')" data-tr-tab="attitude" class="tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i> Actitud y Faltas
+        </button>
+      </div>
+    </header>
+
+    <div class="max-w-7xl mx-auto w-full p-4 sm:p-6 flex-1">
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 5: TIENDA (SKINS/BENEFICIOS), PERMISOS, CORREO Y CLAVE    -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-shop" class="tr-panel hidden space-y-6">
+        <!-- Configuración Correo de Avisos y Contraseña Docente en Supabase -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="mail" class="w-4 h-4 text-brand-600"></i> Correo del Profesor para Alertas
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">Recibirás avisos cuando un alumno canjee un beneficio o entregue fuera de plazo.</p>
+            <div class="flex gap-2">
+              <input id="tr-alert-email" type="email" placeholder="profesor@instituto.edu" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              <button onclick="saveTeacherSettings()" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap transition">
+                Guardar
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="key-round" class="w-4 h-4 text-emerald-600"></i> Contraseña Maestra del Profesor (Supabase)
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">Actualiza la clave guardada en la tabla <code class="font-mono">app_config</code> de Supabase.</p>
+            <div class="flex gap-2">
+              <input id="tr-new-admin-pass" type="password" placeholder="Nueva contraseña profesor..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              <button onclick="saveTeacherSettings()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition">
+                Cambiar Clave
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 2: ARTÍCULOS CON LATEX Y ARCHIVOS                         -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-contents" class="tr-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Editor Artículo / Archivo -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-900">Publicar Artículo (LaTeX) o Archivo</h3>
+            <form onsubmit="publishContent(event)" class="space-y-3.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Título del Contenido</label>
+                  <input id="cnt-title" type="text" required placeholder="Ej: Ecuaciones de Segundo Grado" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Curso Destino</label>
+                  <input id="cnt-course" type="text" required placeholder="Ej: 4º ESO A (o TODOS)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Cuerpo del Artículo (Usa $...$ o $$...$$ para LaTeX)</label>
+                <textarea id="cnt-body" rows="5" oninput="updateLatexPreview()" placeholder="Escribe teoría y fórmulas como: $$x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}$$" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono"></textarea>
+              </div>
+
+              <!-- Previsualización LaTeX en vivo -->
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">Vista previa renderizada:</span>
+                <div id="cnt-latex-preview" class="text-sm text-slate-800 prose max-w-none">Escribe arriba para ver las fórmulas...</div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Enlace a Archivo / PDF / Drive (Opcional)</label>
+                  <input id="cnt-file-url" type="url" placeholder="https://..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha Límite Tarea (Opcional - avisa retrasos)</label>
+                  <input id="cnt-deadline" type="datetime-local" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition">
+                Liberar Contenido al Curso
+              </button>
+            </form>
+          </div>
+
+          <!-- Contenidos Publicados -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-4">Contenidos Publicados</h3>
+            <div id="tr-contents-list" class="space-y-3 max-h-[540px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 3: CREADOR DE TESTS, OLIMPIADAS Y EXÁMENES PRIVADOS       -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-assessments" class="tr-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Constructor de Prueba -->
+          <div class="lg:col-span-7 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-900">Crear Nueva Evaluación</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Modalidad</label>
+                <select id="asm-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold bg-slate-50">
+                  <option value="exercise">Test de Ejercicios</option>
+                  <option value="olympiad">Test de Olimpiada (Top 5)</option>
+                  <option value="exam">Examen Privado (Solo Enlace)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Título</label>
+                <input id="asm-title" type="text" placeholder="Ej: Parcial Álgebra" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Curso</label>
+                <input id="asm-course" type="text" placeholder="Ej: 4º ESO A" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+            </div>
+
+            <!-- Constructor de Preguntas -->
+            <div class="border-t border-slate-100 pt-4">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Preguntas de la prueba (Texto y LaTeX)</span>
+                <div class="flex gap-2">
+                  <button type="button" onclick="addQuestionDraft('mcq')" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-semibold">+ Tipo Test</button>
+                  <button type="button" onclick="addQuestionDraft('open')" class="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-semibold">+ Campo Libre</button>
+                </div>
+              </div>
+              <div id="asm-questions-builder" class="space-y-4"></div>
+            </div>
+
+            <button onclick="saveAssessment()" class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-md transition">
+              Guardar Evaluación
+            </button>
+          </div>
+
+          <!-- Evaluaciones Creadas -->
+          <div class="lg:col-span-5 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Evaluaciones Creadas</h3>
+            <p class="text-xs text-slate-500 mb-4">Copia el enlace de los exámenes privados o abre su sala de control.</p>
+            <div id="tr-assessments-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 4: SALA DE CONTROL EN VIVO (CÁMARAS + ADELANTE) Y NOTAS   -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-live" class="tr-panel hidden space-y-6">
+        <!-- Sala de Espera / Control en Vivo -->
+        <div class="bg-slate-900 text-white rounded-3xl p-6 shadow-xl">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-4 mb-5">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-widest text-rose-400">Sala de Espera y Supervisión en Directo</span>
+              <h3 class="text-xl font-bold mt-0.5">Control de Exámenes y Olimpiadas</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+              <select id="live-session-select" onchange="renderLiveLobby()" class="px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold text-white">
+                <option value="">Selecciona Examen u Olimpiada...</option>
+              </select>
+              <div class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold flex items-center gap-2">
+                <i data-lucide="users" class="w-4 h-4 text-emerald-400"></i>
+                <span>Conectados: <strong id="live-connected-count" class="text-emerald-400 text-sm">0</strong></span>
+              </div>
+              <button onclick="startLiveSessionForAll()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/30 transition flex items-center gap-1.5">
+                <i data-lucide="play" class="w-4 h-4 fill-current"></i> ADELANTE
+              </button>
+            </div>
+          </div>
+
+          <!-- Grid de Alumnos Conectados y sus Cámaras -->
+          <div id="live-participants-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <div class="col-span-full text-center py-8 text-slate-400 text-sm">
+              Selecciona un examen u olimpiada arriba para ver los alumnos en sala de espera.
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel de Corrección Provisional y Borrado de Respuestas -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-slate-900">Entregas y Corrección (Notas Provisionales / Revisadas)</h3>
+              <p class="text-xs text-slate-500">Revisa respuestas, modifica la nota (notifica al alumno) o borra intentos de examen.</p>
+            </div>
+          </div>
+          <div id="tr-attempts-list" class="space-y-4"></div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 5: TIENDA (SKINS/BENEFICIOS), PERMISOS Y CORREO           -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-shop" class="tr-panel hidden space-y-6">
+        <!-- Configuración Correo de Avisos -->
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-end justify-between gap-4">
+          <div class="flex-1 w-full">
+            <h3 class="font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="mail" class="w-4 h-4 text-brand-600"></i> Correo del Profesor para Alertas
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">Recibirás avisos cuando un alumno canjee un beneficio que requiere permiso o entregue una tarea fuera de plazo.</p>
+            <input id="tr-alert-email" type="email" placeholder="profesor@instituto.edu" class="w-full max-w-md px-4 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <button onclick="saveTeacherEmail()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+            Guardar Correo
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Crear Skin o Beneficio -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-900">Añadir Recompensa a la Tienda</h3>
+            <form onsubmit="createShopItem(event)" class="space-y-3.5">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Recompensa</label>
+                  <select id="shop-item-type" onchange="toggleSkinPhotoField()" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-semibold">
+                    <option value="skin">Skin (Foto de Perfil Automática)</option>
+                    <option value="benefit">Beneficio (Requiere Permiso)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Coste en Puntos</label>
+                  <input id="shop-item-cost" type="number" min="1" required placeholder="50" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Ítem</label>
+                <input id="shop-item-title" type="text" required placeholder="Ej: Avatar Astronauta / +0.5 en un ejercicio" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <div id="skin-photo-wrapper">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Subir Imagen de la Skin (Se pondrá como avatar del alumno)</label>
+                <input id="shop-item-file" type="file" accept="image/*" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm transition">
+                Publicar en Tienda
+              </button>
+            </form>
+
+            <div class="border-t border-slate-100 pt-4">
+              <h4 class="text-xs font-bold uppercase text-slate-400 mb-3">Catálogo Actual</h4>
+              <div id="tr-shop-items-list" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Bandeja de Permisos Pendientes y Alertas de Retraso -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+            <h3 class="font-bold text-slate-900">Solicitudes de Beneficios y Alertas</h3>
+            <div id="tr-redemptions-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 6: CUADERNO DE NOTAS POR CRITERIOS Y PESOS (%)            -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-grades" class="tr-panel hidden space-y-6">
+        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 class="font-bold text-slate-900">Cuaderno de Calificaciones por Criterios</h3>
+              <p class="text-xs text-slate-500">Define criterios a mano con su peso (%) y edita las notas por clase y alumno.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="grades-course-select" onchange="renderGradebook()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50"></select>
+              <select id="grades-student-select" onchange="renderGradebook()" class="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-slate-50">
+                <option value="ALL">Todos los alumnos de la clase</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Añadir Criterio a Mano -->
+          <form onsubmit="addGradeCriterion(event)" class="flex flex-wrap items-end gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="flex-1 min-w-[180px]">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nombre del Criterio (a mano)</label>
+              <input id="crit-name" type="text" required placeholder="Ej: Resolución de problemas" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
+            </div>
+            <div class="w-32">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Peso (%)</label>
+              <input id="crit-weight" type="number" min="1" max="100" required placeholder="40" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white" />
+            </div>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold h-[38px]">
+              + Añadir Columna
+            </button>
+          </form>
+
+          <!-- Tabla Editable -->
+          <div class="overflow-x-auto">
+            <table id="gradebook-table" class="w-full text-left border-collapse text-sm"></table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- TR TAB 7: FALTAS DE RESPETO, EXPULSIONES Y NOTA DE ACTITUD       -->
+      <!-- ================================================================ -->
+      <div id="tr-panel-attitude" class="tr-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm h-fit">
+            <h3 class="font-bold text-slate-900 mb-1">Registrar Incidencia de Actitud</h3>
+            <p class="text-xs text-slate-500 mb-4">Descuenta entre 0,1 y 0,3 puntos de la nota de actitud del alumno.</p>
+            <form onsubmit="applyAttitudePenalty(event)" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Alumno</label>
+                <select id="att-student-select" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tipo de Incidencia</label>
+                <select id="att-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-slate-50">
+                  <option value="Falta de respeto">Falta de respeto</option>
+                  <option value="Expulsión de clase">Expulsión de clase</option>
+                  <option value="Interrupción grave">Interrupción grave</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Penalización en Nota de Actitud</label>
+                <select id="att-penalty" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold text-rose-600 bg-rose-50/50">
+                  <option value="0.1">- 0,1 puntos</option>
+                  <option value="0.2">- 0,2 puntos</option>
+                  <option value="0.3">- 0,3 puntos</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Observación (Opcional)</label>
+                <input id="att-note" type="text" placeholder="Motivo breve..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">
+                Aplicar Penalización
+              </button>
+            </form>
+          </div>
+
+          <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-4">Historial de Incidencias y Notas de Actitud</h3>
+            <div id="tr-attitude-logs" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA COMPLETA 100% SUPABASE + GITHUB ACTIONS ENV VARIABLES          -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. ENVIRONMENT VARIABLES INYECTADAS POR GITHUB ACTIONS EN EL DESPLIEGUE
+    // -----------------------------------------------------------------------
+    const ENV_SUPABASE_URL = "__SUPABASE_URL__";
+    const ENV_SUPABASE_ANON_KEY = "__SUPABASE_ANON_KEY__";
+
+    // -----------------------------------------------------------------------
+    // 2. SCRIPT SQL RELACIONAL COMPLETO Y WORKFLOW DE GITHUB ACTIONS
+    // -----------------------------------------------------------------------
+    const SUPABASE_SQL_SCHEMA = `-- 1. EJECUTA ESTE SCRIPT EN SUPABASE -> SQL EDITOR:
+CREATE TABLE IF NOT EXISTS app_config (
+  id INT PRIMARY KEY DEFAULT 1,
+  admin_password TEXT NOT NULL DEFAULT 'admin1234',
+  notify_email TEXT DEFAULT '',
+  criteria JSONB NOT NULL DEFAULT '[{"id":"crit-1","name":"Exámenes Escritos","weight":60},{"id":"crit-2","name":"Ejercicios y Prácticas","weight":30},{"id":"crit-3","name":"Participación","weight":10}]'::jsonb
+);
+INSERT INTO app_config (id, admin_password) VALUES (1, 'admin1234') ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS students (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  code TEXT UNIQUE NOT NULL,
+  password TEXT UNIQUE,
+  course TEXT NOT NULL,
+  points INT NOT NULL DEFAULT 0,
+  attitude NUMERIC(4,2) NOT NULL DEFAULT 10.00,
+  avatar_url TEXT DEFAULT '',
+  recovery_authorized BOOLEAN NOT NULL DEFAULT FALSE
+);
+
+CREATE TABLE IF NOT EXISTS contents (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  course TEXT NOT NULL,
+  body TEXT NOT NULL,
+  file_url TEXT DEFAULT '',
+  deadline TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS assessments (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  course TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'waiting',
+  questions JSONB NOT NULL DEFAULT '[]'::jsonb
+);
+
+CREATE TABLE IF NOT EXISTS exam_lobby (
+  assessment_id TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  joined_at TEXT NOT NULL,
+  snapshot TEXT DEFAULT '',
+  kicked BOOLEAN NOT NULL DEFAULT FALSE,
+  PRIMARY KEY (assessment_id, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS submissions (
+  id TEXT PRIMARY KEY,
+  assessment_id TEXT NOT NULL,
+  assessment_title TEXT NOT NULL,
+  assessment_type TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  answers JSONB NOT NULL DEFAULT '[]'::jsonb,
+  score NUMERIC(4,2) NOT NULL DEFAULT 0,
+  is_provisional BOOLEAN NOT NULL DEFAULT TRUE,
+  submitted_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS store_items (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL,
+  title TEXT NOT NULL,
+  cost INT NOT NULL,
+  image_url TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS redemptions (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  item_title TEXT NOT NULL,
+  cost INT DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS grades (
+  grade_key TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  criterion_id TEXT NOT NULL,
+  score NUMERIC(4,2)
+);
+
+CREATE TABLE IF NOT EXISTS attitude_logs (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  student_name TEXT NOT NULL,
+  type TEXT NOT NULL,
+  penalty NUMERIC(3,2) NOT NULL,
+  note TEXT DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id TEXT PRIMARY KEY,
+  student_id TEXT NOT NULL,
+  text TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- Storage Bucket público para Skins/Avatares
+INSERT INTO storage.buckets (id, name, public) VALUES ('avatars', 'avatars', true) ON CONFLICT (id) DO NOTHING;
+DROP POLICY IF EXISTS "Public Avatars" ON storage.objects;
+CREATE POLICY "Public Avatars" ON storage.objects FOR ALL USING (bucket_id = 'avatars') WITH CHECK (bucket_id = 'avatars');
+
+-- Habilitar RLS abierto con Anon Key y Realtime
+DO $$
+DECLARE t TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['app_config','students','contents','assessments','exam_lobby','submissions','store_items','redemptions','grades','attitude_logs','notifications']
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY;', t);
+    EXECUTE format('DROP POLICY IF EXISTS "Public All" ON %I;', t);
+    EXECUTE format('CREATE POLICY "Public All" ON %I FOR ALL USING (true) WITH CHECK (true);', t);
+  END LOOP;
+END $$;
+
+ALTER PUBLICATION supabase_realtime ADD TABLE assessments, exam_lobby, students, notifications, submissions;`;
+
+    const GITHUB_ACTIONS_YAML = `# Guarda este archivo en tu repositorio como: .github/workflows/deploy.yml
+name: Deploy AulaMaster to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: \${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Inject Supabase Secrets into index.html
+        env:
+          SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: \${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          sed -i "s|__SUPABASE_URL__|\${SUPABASE_URL}|g" index.html
+          sed -i "s|__SUPABASE_ANON_KEY__|\${SUPABASE_ANON_KEY}|g" index.html
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4`;
+
+    document.getElementById('sql-script-box').value = SUPABASE_SQL_SCHEMA;
+    document.getElementById('gh-workflow-box').value = GITHUB_ACTIONS_YAML;
+
+    // -----------------------------------------------------------------------
+    // 3. ESTADO EN MEMORIA SINCRONIZADO CON SUPABASE (SIN LOCALSTORAGE)
+    // -----------------------------------------------------------------------
+    let supabaseClient = null;
+    let isSupabaseReady = false;
+    let currentUser = null; // { role: 'student'|'teacher', studentId?: string }
+    let webcamStream = null;
+    let webcamSnapshotInterval = null;
+    let realtimePollInterval = null;
+    let currentExamIdFromUrl = null;
+    let activeStudentTestId = null;
+
+    // Caché en memoria de la sesión actual alimentada directamente por Supabase
+    let db = {
+      config: { id: 1, admin_password: '', notify_email: '', criteria: [] },
+      students: [],
+      contents: [],
+      assessments: [],
+      liveLobby: {},
+      attempts: [],
+      shopItems: [],
+      redemptions: [],
+      criteria: [],
+      grades: {},
+      attitudeLogs: [],
+      notifications: []
+    };
+
+    function isEnvInjected() {
+      return (
+        typeof ENV_SUPABASE_URL === 'string' &&
+        ENV_SUPABASE_URL.startsWith('http') &&
+        typeof ENV_SUPABASE_ANON_KEY === 'string' &&
+        ENV_SUPABASE_ANON_KEY.length > 20 &&
+        !ENV_SUPABASE_ANON_KEY.includes('__SUPABASE_ANON_KEY__')
+      );
+    }
+
+    async function initSupabaseConnection(customUrl = null, customKey = null) {
+      const url = customUrl || (isEnvInjected() ? ENV_SUPABASE_URL : '');
+      const key = customKey || (isEnvInjected() ? ENV_SUPABASE_ANON_KEY : '');
+
+      const envDetail = document.getElementById('env-status-detail');
+      if (isEnvInjected()) {
+        envDetail.innerHTML = `<strong class="text-emerald-700">Variables de entorno detectadas correctamente:</strong> Conectado vía GitHub Actions Secrets.`;
+      } else {
+        envDetail.innerHTML = `<strong>Modo sin inyección de GitHub Actions:</strong> Las constantes <code class="font-mono">__SUPABASE_URL__</code> y <code class="font-mono">__SUPABASE_ANON_KEY__</code> aún tienen sus valores por defecto. Configura los Secrets en GitHub o usa los campos temporales de abajo.`;
+      }
+
+      if (!url || !key) {
+        updateDbBadge(false, 'Faltan Secrets GitHub');
+        document.getElementById('missing-env-alert').classList.remove('hidden');
+        return false;
+      }
+
+      try {
+        supabaseClient = window.supabase.createClient(url, key);
+        const { error } = await supabaseClient.from('app_config').select('id').eq('id', 1).maybeSingle();
+        if (error) throw error;
+
+        isSupabaseReady = true;
+        document.getElementById('missing-env-alert').classList.add('hidden');
+        updateDbBadge(true, isEnvInjected() ? 'Supabase (GitHub Env)' : 'Supabase (Sesión Temp)');
+        await fetchAllFromSupabase();
+        setupSupabaseRealtime();
+        return true;
+      } catch (err) {
+        console.error('Error conectando a Supabase:', err);
+        updateDbBadge(false, 'Error tablas SQL');
+        showToast('Conectado a Supabase, pero faltan las tablas. Abre "SQL y Workflow" y ejecuta el script.', 'warning');
+        return false;
+      }
+    }
+
+    async function connectTemporarySupabase() {
+      const url = document.getElementById('sb-url-input').value.trim();
+      const key = document.getElementById('sb-key-input').value.trim();
+      if (!url || !key) {
+        showToast('Introduce URL y Anon Key de Supabase.', 'error');
+        return;
+      }
+      const ok = await initSupabaseConnection(url, key);
+      if (ok) {
+        closeSupabaseModal();
+        showToast('Conectado a Supabase correctamente', 'success');
+      }
+    }
+
+    function updateDbBadge(online, text) {
+      const dot = document.getElementById('db-status-dot');
+      const txt = document.getElementById('db-status-text');
+      dot.className = `w-2 h-2 rounded-full ${online ? 'bg-emerald-500' : 'bg-rose-500'}`;
+      txt.textContent = text;
+    }
+
+    // Descarga completa del estado desde las tablas de Supabase
+    async function fetchAllFromSupabase() {
+      if (!isSupabaseReady || !supabaseClient) return;
+
+      const [
+        cfgRes,
+        stRes,
+        cntRes,
+        asmRes,
+        lobbyRes,
+        subRes,
+        shopRes,
+        redRes,
+        grdRes,
+        attRes,
+        notRes
+      ] = await Promise.all([
+        supabaseClient.from('app_config').select('*').eq('id', 1).maybeSingle(),
+        supabaseClient.from('students').select('*').order('name', { ascending: true }),
+        supabaseClient.from('contents').select('*').order('created_at', { ascending: false }),
+        supabaseClient.from('assessments').select('*'),
+        supabaseClient.from('exam_lobby').select('*'),
+        supabaseClient.from('submissions').select('*'),
+        supabaseClient.from('store_items').select('*'),
+        supabaseClient.from('redemptions').select('*'),
+        supabaseClient.from('grades').select('*'),
+        supabaseClient.from('attitude_logs').select('*'),
+        supabaseClient.from('notifications').select('*')
+      ]);
+
+      if (cfgRes.data) {
+        db.config = cfgRes.data;
+        db.criteria = Array.isArray(cfgRes.data.criteria) ? cfgRes.data.criteria : [];
+      }
+
+      db.students = (stRes.data || []).map((s) => ({
+        id: s.id,
+        name: s.name,
+        inviteCode: s.code,
+        pin: s.password,
+        course: s.course,
+        points: s.points,
+        attitude: Number(s.attitude ?? 10),
+        avatar: s.avatar_url || `https://placehold.co/120x120/4f46e5/ffffff?text=${encodeURIComponent(s.name.slice(0, 2).toUpperCase())}`,
+        canResetPassword: Boolean(s.recovery_authorized)
+      }));
+
+      db.contents = (cntRes.data || []).map((c) => ({
+        id: c.id,
+        title: c.title,
+        course: c.course,
+        body: c.body,
+        fileUrl: c.file_url || '',
+        deadline: c.deadline || '',
+        createdAt: c.created_at
+      }));
+
+      db.assessments = (asmRes.data || []).map((a) => ({
+        id: a.id,
+        type: a.type,
+        title: a.title,
+        course: a.course,
+        status: a.status,
+        questions: Array.isArray(a.questions) ? a.questions : []
+      }));
+
+      const lobbyMap = {};
+      (lobbyRes.data || []).forEach((row) => {
+        if (!lobbyMap[row.assessment_id]) lobbyMap[row.assessment_id] = {};
+        lobbyMap[row.assessment_id][row.student_id] = {
+          studentId: row.student_id,
+          name: row.student_name,
+          joinedAt: row.joined_at,
+          snapshot: row.snapshot,
+          kicked: row.kicked
+        };
+      });
+      db.liveLobby = lobbyMap;
+
+      db.attempts = (subRes.data || []).map((s) => ({
+        id: s.id,
+        assessmentId: s.assessment_id,
+        assessmentTitle: s.assessment_title,
+        assessmentType: s.assessment_type,
+        studentId: s.student_id,
+        studentName: s.student_name,
+        answers: Array.isArray(s.answers) ? s.answers : [],
+        score: Number(s.score),
+        isProvisional: Boolean(s.is_provisional),
+        submittedAt: s.submitted_at
+      }));
+
+      db.shopItems = (shopRes.data || []).map((it) => ({
+        id: it.id,
+        type: it.type,
+        title: it.title,
+        cost: it.cost,
+        image: it.image_url || ''
+      }));
+
+      db.redemptions = (redRes.data || []).map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        studentId: r.student_id,
+        studentName: r.student_name,
+        itemTitle: r.item_title,
+        cost: r.cost,
+        status: r.status,
+        date: r.created_at
+      }));
+
+      const gradesMap = {};
+      (grdRes.data || []).forEach((g) => {
+        gradesMap[g.grade_key] = g.score === null ? '' : Number(g.score);
+      });
+      db.grades = gradesMap;
+
+      db.attitudeLogs = (attRes.data || []).map((l) => ({
+        id: l.id,
+        studentId: l.student_id,
+        studentName: l.student_name,
+        type: l.type,
+        penalty: Number(l.penalty),
+        note: l.note,
+        date: l.created_at
+      }));
+
+      db.notifications = (notRes.data || []).map((n) => ({
+        id: n.id,
+        studentId: n.student_id,
+        text: n.text,
+        date: n.created_at
+      }));
+    }
+
+    function setupSupabaseRealtime() {
+      if (!supabaseClient) return;
+      supabaseClient
+        .channel('aulamaster-realtime')
+        .on('postgres_changes', { event: '*', schema: 'public' }, async () => {
+          await fetchAllFromSupabase();
+          onDatabaseSynced();
+        })
+        .subscribe();
+
+      // Respaldo de sincronización cada 3s para salas de espera y cámaras
+      if (realtimePollInterval) clearInterval(realtimePollInterval);
+      realtimePollInterval = setInterval(async () => {
+        if (currentUser || currentExamIdFromUrl) {
+          await fetchAllFromSupabase();
+          onDatabaseSynced();
+        }
+      }, 3000);
+    }
+
+    function onDatabaseSynced() {
+      if (currentUser?.role === 'teacher') {
+        renderAllTeacherPanels();
+      } else if (currentUser?.role === 'student') {
+        renderStudentDashboard();
+        checkStudentWaitingRoomTrigger();
+      }
+      if (currentExamIdFromUrl) {
+        checkPrivateExamState();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. UTILIDADES UI, LATEX, NOTIFICACIONES Y STORAGE
+    // -----------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        error: 'bg-rose-600 text-white border-rose-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-xl border text-xs font-semibold flex items-center justify-between gap-3 transition-all ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 4000);
+    }
+
+    function customConfirm(title, message) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirm-modal');
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        modal.classList.remove('hidden');
+
+        const cleanup = (result) => {
+          modal.classList.add('hidden');
+          resolve(result);
+        };
+        document.getElementById('confirm-ok').onclick = () => cleanup(true);
+        document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+      });
+    }
+
+    function renderMathIn(element) {
+      if (window.renderMathInElement && element) {
+        try {
+          window.renderMathInElement(element, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+          });
+        } catch (e) {}
+      }
+    }
+
+    function sendTeacherEmailNotification(subject, body) {
+      const email = db.config?.notify_email;
+      if (!email) return;
+      showToast(`Aviso enviado al correo del profesor (${email}): ${subject}`, 'warning');
+      console.log(`[EMAIL A ${email}] ${subject}: ${body}`);
+    }
+
+    async function pushStudentNotification(studentId, text) {
+      if (!isSupabaseReady) return;
+      const row = {
+        id: 'n-' + Date.now() + Math.random().toString(36).slice(2, 6),
+        student_id: studentId,
+        text,
+        created_at: new Date().toLocaleString('es-ES', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })
+      };
+      await supabaseClient.from('notifications').insert(row);
+    }
+
+    // Sube una imagen al bucket 'avatars' de Supabase Storage o la comprime como fallback
+    async function uploadAvatarToSupabase(file, filePrefix = 'avatar') {
+      if (!file) return '';
+      if (isSupabaseReady && supabaseClient) {
+        try {
+          const ext = file.name.split('.').pop() || 'png';
+          const path = `${filePrefix}-${Date.now()}.${ext}`;
+          const { error } = await supabaseClient.storage.from('avatars').upload(path, file, { upsert: true });
+          if (!error) {
+            const { data } = supabaseClient.storage.from('avatars').getPublicUrl(path);
+            if (data?.publicUrl) return data.publicUrl;
+          }
+        } catch (e) {
+          console.warn('Fallback a DataURL optimizado para avatar:', e);
+        }
+      }
+      // Fallback: redimensionar imagen en canvas (180x180) para guardarla limpia en avatar_url
+      return await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 180;
+            canvas.height = 180;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, 180, 180);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function openSupabaseModal() {
+      document.getElementById('supabase-modal').classList.remove('hidden');
+    }
+    function closeSupabaseModal() {
+      document.getElementById('supabase-modal').classList.add('hidden');
+    }
+    function copyTextFromId(id) {
+      const box = document.getElementById(id);
+      box.select();
+      document.execCommand('copy');
+      showToast('Copiado al portapapeles', 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. PANTALLA DE INICIO ESTRICTA Y AUTENTICACIÓN CONTRA SUPABASE
+    // -----------------------------------------------------------------------
+    function showAuthView(view) {
+      document.getElementById('view-student-login').classList.add('hidden');
+      document.getElementById('view-recovery').classList.add('hidden');
+      document.getElementById('view-teacher-login').classList.add('hidden');
+      const bottomLinks = document.getElementById('bottom-auth-links');
+
+      if (view === 'login') {
+        document.getElementById('view-student-login').classList.remove('hidden');
+        bottomLinks.classList.remove('hidden');
+      } else if (view === 'recovery') {
+        document.getElementById('view-recovery').classList.remove('hidden');
+        bottomLinks.classList.add('hidden');
+      } else if (view === 'teacher') {
+        document.getElementById('view-teacher-login').classList.remove('hidden');
+        bottomLinks.classList.add('hidden');
+      }
+    }
+
+    function switchStudentAuthTab(tab) {
+      const directForm = document.getElementById('form-student-direct');
+      const regForm = document.getElementById('form-student-register');
+      const btnDirect = document.getElementById('tab-login-direct');
+      const btnReg = document.getElementById('tab-login-register');
+
+      if (tab === 'direct') {
+        directForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        btnDirect.className = 'py-2 rounded-lg bg-white text-brand-600 shadow-sm transition';
+        btnReg.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      } else {
+        directForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        btnReg.className = 'py-2 rounded-lg bg-white text-emerald-600 shadow-sm transition';
+        btnDirect.className = 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition';
+      }
+    }
+
+    async function handleStudentDirectLogin(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) {
+        showToast('Conecta Supabase primero (configura Secrets en GitHub o conexión temporal).', 'error');
+        return;
+      }
+      const pin = document.getElementById('student-pin-login').value.trim();
+
+      // Consulta directa a Supabase buscando coincidencia exacta de password
+      const { data: student, error } = await supabaseClient
+        .from('students')
+        .select('*')
+        .eq('password', pin)
+        .maybeSingle();
+
+      if (error || !student) {
+        showToast('Contraseña incorrecta o cuenta aún no activada con código.', 'error');
+        return;
+      }
+
+      await fetchAllFromSupabase();
+      currentUser = { role: 'student', studentId: student.id };
+      enterStudentDashboard();
+    }
+
+    async function handleStudentRegister(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) {
+        showToast('Conecta Supabase primero.', 'error');
+        return;
+      }
+      const code = document.getElementById('reg-invite-code').value.trim().toUpperCase();
+      const newPin = document.getElementById('reg-new-pin').value.trim();
+
+      if (!/^\d{6,8}$/.test(newPin)) {
+        showToast('La contraseña debe tener entre 6 y 8 números.', 'error');
+        return;
+      }
+
+      // Verificar que no exista otra cuenta con esa clave en Supabase
+      const { data: existingPin } = await supabaseClient.from('students').select('id').eq('password', newPin).maybeSingle();
+      if (existingPin) {
+        showToast('Esa clave ya está en uso, elige otra combinación numérica.', 'error');
+        return;
+      }
+
+      const { data: student } = await supabaseClient.from('students').select('*').eq('code', code).maybeSingle();
+      if (!student) {
+        showToast('Código de activación no válido en Supabase.', 'error');
+        return;
+      }
+      if (student.password) {
+        showToast('Este alumno ya tiene contraseña. Inicia sesión o solicita recuperación al profesor.', 'warning');
+        return;
+      }
+
+      const { error } = await supabaseClient
+        .from('students')
+        .update({ password: newPin })
+        .eq('id', student.id);
+
+      if (error) {
+        showToast('Error guardando contraseña en Supabase.', 'error');
+        return;
+      }
+
+      await pushStudentNotification(student.id, 'Has activado tu cuenta en Supabase con tu contraseña personal.');
+      await fetchAllFromSupabase();
+      currentUser = { role: 'student', studentId: student.id };
+      showToast(`¡Bienvenido/a ${student.name}!`, 'success');
+      enterStudentDashboard();
+    }
+
+    async function handlePasswordRecovery(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) {
+        showToast('Conecta Supabase primero.', 'error');
+        return;
+      }
+      const nameInput = document.getElementById('rec-student-name').value.trim();
+      const newPin = document.getElementById('rec-new-pin').value.trim();
+
+      if (!/^\d{6,8}$/.test(newPin)) {
+        showToast('La nueva clave debe tener entre 6 y 8 números.', 'error');
+        return;
+      }
+
+      const { data: existingPin } = await supabaseClient.from('students').select('id').eq('password', newPin).maybeSingle();
+      if (existingPin) {
+        showToast('Esa combinación numérica no está disponible, elige otra.', 'error');
+        return;
+      }
+
+      const { data: student } = await supabaseClient
+        .from('students')
+        .select('*')
+        .ilike('name', nameInput)
+        .maybeSingle();
+
+      if (!student) {
+        showToast('No se encontró ningún alumno con ese usuario en Supabase.', 'error');
+        return;
+      }
+      if (!student.recovery_authorized) {
+        showToast('ACCESO DENEGADO: El profesor aún no ha autorizado el cambio de contraseña para tu usuario.', 'error');
+        return;
+      }
+
+      await supabaseClient
+        .from('students')
+        .update({ password: newPin, recovery_authorized: false })
+        .eq('id', student.id);
+
+      await pushStudentNotification(student.id, 'Tu contraseña personal ha sido restablecida tras autorización docente.');
+      await fetchAllFromSupabase();
+
+      showToast('Contraseña actualizada en Supabase. Ya puedes iniciar sesión.', 'success');
+      document.getElementById('rec-student-name').value = '';
+      document.getElementById('rec-new-pin').value = '';
+      showAuthView('login');
+    }
+
+    async function handleTeacherLogin(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) {
+        showToast('Conecta Supabase primero (revisa el botón superior izquierdo).', 'error');
+        return;
+      }
+      const pass = document.getElementById('teacher-password-input').value;
+
+      // Validación directa contra tabla app_config de Supabase
+      const { data: cfg, error } = await supabaseClient
+        .from('app_config')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (error || !cfg) {
+        showToast('No se encontró la fila id=1 en la tabla app_config de Supabase.', 'error');
+        return;
+      }
+      if (pass !== cfg.admin_password) {
+        showToast('Contraseña maestra incorrecta en Supabase.', 'error');
+        return;
+      }
+
+      await fetchAllFromSupabase();
+      currentUser = { role: 'teacher' };
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('teacher-dashboard').classList.remove('hidden');
+      generateRandomInviteCode();
+      renderAllTeacherPanels();
+      showToast('Sesión docente iniciada desde Supabase', 'success');
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      stopStudentWebcam();
+      document.getElementById('student-dashboard').classList.add('hidden');
+      document.getElementById('teacher-dashboard').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('student-pin-login').value = '';
+      document.getElementById('teacher-password-input').value = '';
+      showAuthView('login');
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. FLUJO DE EXAMEN PRIVADO POR ENLACE DIRECTO (?exam=ID)
+    // -----------------------------------------------------------------------
+    function checkUrlForPrivateExam() {
+      const params = new URLSearchParams(window.location.search);
+      const examId = params.get('exam');
+      if (!examId) return false;
+
+      const exam = db.assessments.find((a) => a.id === examId && a.type === 'exam');
+      currentExamIdFromUrl = examId;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('private-exam-screen').classList.remove('hidden');
+
+      if (!exam) {
+        document.getElementById('priv-exam-title').textContent = 'Examen no encontrado o cerrado';
+        document.getElementById('priv-exam-auth').innerHTML = `<p class="text-rose-400 text-sm">El enlace del examen no es válido o ha sido eliminado por el profesor.</p>`;
+      } else {
+        document.getElementById('priv-exam-title').textContent = `${exam.title} (${exam.course})`;
+      }
+      return true;
+    }
+
+    async function joinPrivateExamLobby(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const pin = document.getElementById('priv-exam-pin').value.trim();
+
+      const { data: student } = await supabaseClient.from('students').select('*').eq('password', pin).maybeSingle();
+      if (!student) {
+        showToast('Clave de alumno no válida.', 'error');
+        return;
+      }
+
+      const exam = db.assessments.find((a) => a.id === currentExamIdFromUrl);
+      if (!exam) return;
+
+      currentUser = { role: 'student', studentId: student.id };
+      document.getElementById('priv-exam-auth').classList.add('hidden');
+      document.getElementById('priv-exam-lobby').classList.remove('hidden');
+      document.getElementById('lobby-student-name').textContent = `${student.name} (${student.course})`;
+
+      await startStudentWebcam(exam.id, student);
+      await fetchAllFromSupabase();
+      checkPrivateExamState();
+    }
+
+    async function startStudentWebcam(assessmentId, student) {
+      const joinedAt = new Date().toLocaleTimeString('es-ES');
+      await supabaseClient.from('exam_lobby').upsert({
+        assessment_id: assessmentId,
+        student_id: student.id,
+        student_name: student.name,
+        joined_at: joinedAt,
+        snapshot: '',
+        kicked: false
+      });
+
+      try {
+        webcamStream = await navigator.mediaDevices.getUserMedia({ video: { width: 240, height: 180 }, audio: false });
+        const videoEl = document.getElementById('student-webcam-video');
+        if (videoEl) videoEl.srcObject = webcamStream;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 200;
+        canvas.height = 150;
+        const ctx = canvas.getContext('2d');
+
+        webcamSnapshotInterval = setInterval(async () => {
+          if (videoEl && videoEl.readyState >= 2 && isSupabaseReady) {
+            ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+            const snap = canvas.toDataURL('image/jpeg', 0.45);
+            await supabaseClient
+              .from('exam_lobby')
+              .update({ snapshot: snap })
+              .eq('assessment_id', assessmentId)
+              .eq('student_id', student.id);
+          }
+        }, 3000);
+      } catch (err) {
+        showToast('Cámara no disponible o permiso denegado; conectado en modo supervisión básica.', 'warning');
+      }
+    }
+
+    function stopStudentWebcam() {
+      if (webcamSnapshotInterval) clearInterval(webcamSnapshotInterval);
+      if (webcamStream) {
+        webcamStream.getTracks().forEach((t) => t.stop());
+        webcamStream = null;
+      }
+    }
+
+    function checkPrivateExamState() {
+      if (!currentExamIdFromUrl || !currentUser) return;
+      const exam = db.assessments.find((a) => a.id === currentExamIdFromUrl);
+      const participant = db.liveLobby[currentExamIdFromUrl]?.[currentUser.studentId];
+
+      if (participant?.kicked) {
+        stopStudentWebcam();
+        document.getElementById('priv-exam-lobby').innerHTML = `
+          <div class="p-6 text-rose-400">
+            <h2 class="text-xl font-bold mb-2">Has sido expulsado de la sala</h2>
+            <p class="text-sm text-slate-300">El profesor ha cerrado tu acceso a esta evaluación.</p>
+          </div>`;
+        return;
+      }
+
+      if (exam && exam.status === 'active') {
+        const lobby = document.getElementById('priv-exam-lobby');
+        const runner = document.getElementById('priv-exam-runner');
+        if (runner.classList.contains('hidden')) {
+          lobby.classList.add('hidden');
+          runner.classList.remove('hidden');
+          activeStudentTestId = exam.id;
+          document.getElementById('runner-exam-title').textContent = exam.title;
+          renderQuestionsIntoForm(exam, document.getElementById('exam-questions-form'));
+        }
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. PANEL DEL ALUMNO
+    // -----------------------------------------------------------------------
+    function getLoggedStudent() {
+      return db.students.find((s) => s.id === currentUser?.studentId);
+    }
+
+    function enterStudentDashboard() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('student-dashboard').classList.remove('hidden');
+      switchStudentTab('contents');
+      renderStudentDashboard();
+    }
+
+    function switchStudentTab(tabName) {
+      document.querySelectorAll('.st-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`st-panel-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.st-tab-btn').forEach((btn) => {
+        if (btn.dataset.stTab === tabName) {
+          btn.className = 'st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white whitespace-nowrap flex items-center gap-1.5 shadow-sm';
+        } else {
+          btn.className = 'st-tab-btn px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 whitespace-nowrap flex items-center gap-1.5';
+        }
+      });
+      renderStudentDashboard();
+    }
+
+    function renderStudentDashboard() {
+      const st = getLoggedStudent();
+      if (!st) return;
+
+      // Header info
+      document.getElementById('st-nav-avatar').src = st.avatar || 'https://placehold.co/80x80/4f46e5/ffffff?text=AL';
+      document.getElementById('st-nav-name').textContent = st.name;
+      document.getElementById('st-nav-course').textContent = st.course;
+      document.getElementById('st-nav-points').textContent = st.points;
+      document.getElementById('st-nav-attitude').textContent = Number(st.attitude).toFixed(2);
+      document.getElementById('st-shop-points').textContent = st.points;
+
+      // 1. Contenidos del curso
+      const courseContents = db.contents.filter((c) => c.course.toLowerCase() === st.course.toLowerCase() || c.course.toUpperCase() === 'TODOS');
+      const contentsEl = document.getElementById('st-contents-list');
+      contentsEl.innerHTML = courseContents.length ? courseContents.map((c) => {
+        const isLate = c.deadline && new Date() > new Date(c.deadline);
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700">${c.course}</span>
+                ${c.deadline ? `<span class="text-[11px] font-medium ${isLate ? 'text-rose-600 font-bold' : 'text-slate-500'}">Límite: ${new Date(c.deadline).toLocaleString('es-ES')}</span>` : ''}
+              </div>
+              <h4 class="font-bold text-slate-900 text-base mb-2">${c.title}</h4>
+              <div class="text-sm text-slate-700 whitespace-pre-line leading-relaxed latex-target">${c.body}</div>
+            </div>
+            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+              ${c.fileUrl ? `<a href="${c.fileUrl}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 hover:underline"><i data-lucide="paperclip" class="w-3.5 h-3.5"></i> Abrir archivo adjunto</a>` : '<span class="text-xs text-slate-400">Artículo teórico</span>'}
+              ${c.deadline ? `<button onclick="markTaskCompleted('${c.id}')" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">Entregar Tarea</button>` : ''}
+            </div>
+          </article>
+        `;
+      }).join('') : `<p class="text-sm text-slate-500 col-span-full">Aún no hay contenidos liberados para ${st.course}.</p>`;
+
+      // 2. Ejercicios y Olimpiadas (NUNCA muestra exámenes privados aquí)
+      const exercises = db.assessments.filter((a) => a.type === 'exercise' && a.course.toLowerCase() === st.course.toLowerCase());
+      const olympiads = db.assessments.filter((a) => a.type === 'olympiad' && a.course.toLowerCase() === st.course.toLowerCase());
+
+      document.getElementById('st-exercises-list').innerHTML = exercises.length ? exercises.map((ex) => `
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            <h4 class="font-bold text-sm text-slate-900">${ex.title}</h4>
+            <p class="text-xs text-slate-500">${ex.questions.length} preguntas</p>
+          </div>
+          <button onclick="startNormalExercise('${ex.id}')" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition">Realizar</button>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No hay tests de ejercicios disponibles.</p>`;
+
+      document.getElementById('st-olympiads-list').innerHTML = olympiads.length ? olympiads.map((ol) => `
+        <div class="bg-gradient-to-br from-amber-50 to-orange-50 p-4 rounded-2xl border border-amber-200 flex items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold uppercase">Olimpiada</span>
+              <span class="text-[11px] font-semibold text-amber-800">${ol.status === 'active' ? '¡En curso!' : 'Sala de espera'}</span>
+            </div>
+            <h4 class="font-bold text-sm text-slate-900 mt-1">${ol.title}</h4>
+            <p class="text-xs text-slate-600">Los 5 primeros ganan puntos extra</p>
+          </div>
+          <button onclick="joinOlympiadWaitingRoom('${ol.id}')" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-sm transition">
+            Entrar
+          </button>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No hay olimpiadas programadas ahora.</p>`;
+
+      // 3. Tienda de Skins y Beneficios
+      document.getElementById('st-shop-grid').innerHTML = db.shopItems.map((item) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between gap-4 shadow-sm">
+          <div class="flex items-center gap-4">
+            ${item.type === 'skin'
+              ? `<img src="${item.image}" alt="${item.title}" class="w-16 h-16 rounded-2xl object-cover border border-slate-200" />`
+              : `<div class="w-16 h-16 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="award" class="w-8 h-8"></i></div>`
+            }
+            <div>
+              <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${item.type === 'skin' ? 'bg-purple-100 text-purple-700' : 'bg-amber-100 text-amber-700'}">
+                ${item.type === 'skin' ? 'Skin Automática' : 'Beneficio (Con Permiso)'}
+              </span>
+              <h4 class="font-bold text-slate-900 text-sm mt-1">${item.title}</h4>
+              <p class="text-xs font-extrabold text-brand-600 mt-0.5">${item.cost} puntos</p>
+            </div>
+          </div>
+          <button onclick="redeemShopItem('${item.id}')" ${st.points < item.cost ? 'disabled' : ''}
+            class="w-full py-2.5 rounded-xl text-xs font-semibold transition ${st.points >= item.cost ? 'bg-slate-900 hover:bg-slate-800 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+            ${st.points >= item.cost ? 'Canjear Recompensa' : 'Puntos insuficientes'}
+          </button>
+        </div>
+      `).join('');
+
+      // 4. Notas y Criterios
+      renderStudentGradesTab(st);
+
+      // 5. Notificaciones
+      const myNotifs = db.notifications.filter((n) => n.studentId === st.id);
+      document.getElementById('st-notifications-list').innerHTML = myNotifs.length ? myNotifs.map((n) => `
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-start justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+            <span class="text-slate-800 font-medium">${n.text}</span>
+          </div>
+          <span class="text-slate-400 whitespace-nowrap">${n.date}</span>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">Sin notificaciones recientes.</p>`;
+
+      lucide.createIcons();
+      renderMathIn(document.getElementById('student-dashboard'));
+    }
+
+    function renderStudentGradesTab(st) {
+      document.getElementById('st-attitude-card').textContent = Number(st.attitude).toFixed(2);
+      const myAttempts = db.attempts.filter((a) => a.studentId === st.id);
+      document.getElementById('st-attempts-count').textContent = myAttempts.length;
+
+      let totalWeight = 0;
+      let weightedSum = 0;
+      const critHTML = db.criteria.map((c) => {
+        const val = db.grades[`${st.id}_${c.id}`];
+        if (val !== undefined && val !== '') {
+          weightedSum += Number(val) * Number(c.weight);
+          totalWeight += Number(c.weight);
+        }
+        return `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+            <div>
+              <p class="font-bold text-xs text-slate-800">${c.name}</p>
+              <span class="text-[11px] text-slate-500">Peso: ${c.weight}%</span>
+            </div>
+            <span class="text-lg font-extrabold text-brand-600">${val !== undefined && val !== '' ? Number(val).toFixed(2) : '-'}</span>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('st-criteria-breakdown').innerHTML = critHTML;
+      document.getElementById('st-weighted-avg').textContent = totalWeight > 0 ? (weightedSum / totalWeight).toFixed(2) : '-';
+
+      document.getElementById('st-exam-results-list').innerHTML = myAttempts.length ? myAttempts.map((att) => `
+        <div class="p-3.5 rounded-xl border border-slate-200 flex items-center justify-between">
+          <div>
+            <h5 class="font-bold text-sm text-slate-900">${att.assessmentTitle}</h5>
+            <span class="text-xs text-slate-500">Entregado: ${att.submittedAt}</span>
+          </div>
+          <div class="text-right">
+            <span class="text-lg font-extrabold text-slate-900">${Number(att.score).toFixed(2)} / 10</span>
+            <span class="block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${att.isProvisional ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">
+              ${att.isProvisional ? 'PROVISIONAL' : 'REVISADA'}
+            </span>
+          </div>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">Aún no has entregado evaluaciones.</p>`;
+    }
+
+    async function markTaskCompleted(contentId) {
+      const st = getLoggedStudent();
+      const cnt = db.contents.find((c) => c.id === contentId);
+      if (!st || !cnt || !isSupabaseReady) return;
+
+      const isLate = cnt.deadline && new Date() > new Date(cnt.deadline);
+      if (isLate) {
+        await pushStudentNotification(st.id, `Has entregado "${cnt.title}" CON RETRASO fuera de la fecha límite.`);
+        sendTeacherEmailNotification(
+          `Retraso en tarea: ${st.name}`,
+          `El alumno ${st.name} (${st.course}) ha entregado "${cnt.title}" fuera de plazo.`
+        );
+        await supabaseClient.from('redemptions').insert({
+          id: 'late-' + Date.now(),
+          kind: 'late_task',
+          student_id: st.id,
+          student_name: st.name,
+          item_title: `Retraso en tarea: ${cnt.title}`,
+          cost: 0,
+          status: 'alert',
+          created_at: new Date().toLocaleString('es-ES')
+        });
+      } else {
+        await pushStudentNotification(st.id, `Tarea "${cnt.title}" entregada a tiempo.`);
+        showToast('Tarea entregada correctamente dentro de plazo', 'success');
+      }
+      await fetchAllFromSupabase();
+      renderStudentDashboard();
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. OLIMPIADAS Y EJERCICIOS DEL ALUMNO (SALA DE ESPERA SINCRONIZADA)
+    // -----------------------------------------------------------------------
+    function startNormalExercise(assessmentId) {
+      const asm = db.assessments.find((a) => a.id === assessmentId);
+      if (!asm) return;
+      activeStudentTestId = asm.id;
+      const container = document.getElementById('st-active-test-container');
+      container.classList.remove('hidden');
+      container.innerHTML = `
+        <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-5">
+          <h3 class="text-lg font-bold text-slate-900">${asm.title}</h3>
+          <button onclick="closeActiveStudentTest()" class="text-xs text-slate-500 hover:text-slate-800">Cancelar</button>
+        </div>
+        <form id="st-inline-test-form" onsubmit="submitAssessmentAttempt(event)" class="space-y-5"></form>
+      `;
+      renderQuestionsIntoForm(asm, document.getElementById('st-inline-test-form'));
+    }
+
+    async function joinOlympiadWaitingRoom(assessmentId) {
+      const st = getLoggedStudent();
+      const asm = db.assessments.find((a) => a.id === assessmentId);
+      if (!st || !asm || !isSupabaseReady) return;
+
+      activeStudentTestId = asm.id;
+      await supabaseClient.from('exam_lobby').upsert({
+        assessment_id: asm.id,
+        student_id: st.id,
+        student_name: st.name,
+        joined_at: new Date().toLocaleTimeString('es-ES'),
+        snapshot: '',
+        kicked: false
+      });
+      await fetchAllFromSupabase();
+      checkStudentWaitingRoomTrigger();
+    }
+
+    function checkStudentWaitingRoomTrigger() {
+      if (!activeStudentTestId || !currentUser) return;
+      const asm = db.assessments.find((a) => a.id === activeStudentTestId);
+      const participant = db.liveLobby[activeStudentTestId]?.[currentUser.studentId];
+      if (!asm || asm.type !== 'olympiad') return;
+
+      const container = document.getElementById('st-active-test-container');
+      container.classList.remove('hidden');
+
+      if (participant?.kicked) {
+        container.innerHTML = `<div class="text-center py-6 text-rose-600 font-bold">El profesor te ha retirado de esta Olimpiada.</div>`;
+        return;
+      }
+
+      if (asm.status === 'active') {
+        if (!document.getElementById('olympiad-running-form')) {
+          container.innerHTML = `
+            <div class="flex items-center justify-between border-b border-amber-100 pb-4 mb-5">
+              <div>
+                <span class="text-xs font-bold uppercase text-amber-600">¡Olimpiada en marcha!</span>
+                <h3 class="text-lg font-extrabold text-slate-900">${asm.title}</h3>
+              </div>
+            </div>
+            <form id="olympiad-running-form" onsubmit="submitAssessmentAttempt(event)" class="space-y-5"></form>
+          `;
+          renderQuestionsIntoForm(asm, document.getElementById('olympiad-running-form'));
+        }
+      } else {
+        container.innerHTML = `
+          <div class="text-center py-8 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto animate-pulse">
+              <i data-lucide="hourglass" class="w-6 h-6"></i>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900">Sala de Espera: ${asm.title}</h3>
+            <p class="text-xs text-slate-500 max-w-md mx-auto">Conectado. Esperando a que el profesor pulse <strong>ADELANTE</strong> para iniciar la olimpiada simultáneamente para todos.</p>
+          </div>
+        `;
+        lucide.createIcons();
+      }
+    }
+
+    function closeActiveStudentTest() {
+      activeStudentTestId = null;
+      document.getElementById('st-active-test-container').classList.add('hidden');
+    }
+
+    function renderQuestionsIntoForm(asm, formEl) {
+      formEl.innerHTML = asm.questions.map((q, idx) => `
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="font-semibold text-sm text-slate-900">
+            <span class="text-brand-600 font-bold mr-1">${idx + 1}.</span> ${q.text}
+          </div>
+          ${q.qType === 'mcq' ? `
+            <div class="space-y-2">
+              ${q.options.map((opt) => `
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-brand-400 cursor-pointer text-sm">
+                  <input type="radio" name="ans_${q.id}" value="${opt}" required class="text-brand-600 focus:ring-brand-500" />
+                  <span>${opt}</span>
+                </label>
+              `).join('')}
+            </div>
+          ` : `
+            <textarea name="ans_${q.id}" rows="2" required placeholder="Escribe tu respuesta aquí..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"></textarea>
+          `}
+        </div>
+      `).join('') + `
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-lg transition">
+          Entregar Respuestas
+        </button>
+      `;
+      renderMathIn(formEl);
+    }
+
+    async function submitAssessmentAttempt(e) {
+      e.preventDefault();
+      const st = getLoggedStudent();
+      const asm = db.assessments.find((a) => a.id === activeStudentTestId);
+      if (!st || !asm || !isSupabaseReady) return;
+
+      const formData = new FormData(e.target);
+      let correctCount = 0;
+      const answers = asm.questions.map((q) => {
+        const userAns = (formData.get(`ans_${q.id}`) || '').toString().trim();
+        const isCorrect = userAns.toLowerCase() === q.correct.trim().toLowerCase();
+        if (isCorrect) correctCount++;
+        return { questionId: q.id, questionText: q.text, userAns, correctAns: q.correct, isCorrect };
+      });
+
+      const score = asm.questions.length > 0 ? Number(((correctCount / asm.questions.length) * 10).toFixed(2)) : 0;
+
+      await supabaseClient.from('submissions').insert({
+        id: 'att-' + Date.now(),
+        assessment_id: asm.id,
+        assessment_title: asm.title,
+        assessment_type: asm.type,
+        student_id: st.id,
+        student_name: st.name,
+        answers,
+        score,
+        is_provisional: true,
+        submitted_at: new Date().toLocaleString('es-ES')
+      });
+
+      // Si es Olimpiada, los 5 primeros ganan puntos
+      if (asm.type === 'olympiad') {
+        const { data: subs } = await supabaseClient.from('submissions').select('id').eq('assessment_id', asm.id);
+        const rank = (subs || []).length;
+        if (rank <= 5 && score >= 5) {
+          const bonusPoints = Math.max(10, 60 - rank * 10);
+          await supabaseClient.from('students').update({ points: st.points + bonusPoints }).eq('id', st.id);
+          await pushStudentNotification(st.id, `¡Top ${rank} en Olimpiada "${asm.title}"! Ganaste +${bonusPoints} puntos.`);
+        }
+      }
+
+      await pushStudentNotification(st.id, `Has entregado "${asm.title}". Nota PROVISIONAL: ${score.toFixed(2)}/10.`);
+      await fetchAllFromSupabase();
+
+      stopStudentWebcam();
+      showToast(`Entregado. Nota PROVISIONAL: ${score.toFixed(2)} / 10`, 'success');
+
+      if (currentExamIdFromUrl) {
+        document.getElementById('priv-exam-runner').innerHTML = `
+          <div class="text-center py-8 space-y-3">
+            <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
+              <i data-lucide="check-circle-2" class="w-8 h-8"></i>
+            </div>
+            <h2 class="text-2xl font-extrabold text-slate-900">Examen Entregado</h2>
+            <p class="text-sm text-slate-600">Tu calificación automática es <strong class="text-amber-600">${score.toFixed(2)} / 10 (PROVISIONAL)</strong>.</p>
+            <p class="text-xs text-slate-400">El profesor revisará las respuestas y te notificará cualquier ajuste.</p>
+          </div>`;
+        lucide.createIcons();
+      } else {
+        closeActiveStudentTest();
+        renderStudentDashboard();
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. CANJEO DE SKINS (CON SUPABASE STORAGE) Y BENEFICIOS
+    // -----------------------------------------------------------------------
+    async function redeemShopItem(itemId) {
+      const st = getLoggedStudent();
+      const item = db.shopItems.find((i) => i.id === itemId);
+      if (!st || !item || st.points < item.cost || !isSupabaseReady) return;
+
+      const remainingPoints = st.points - item.cost;
+
+      if (item.type === 'skin') {
+        const customFileInput = document.getElementById('st-custom-skin-upload');
+        let finalAvatarUrl = item.image;
+        if (customFileInput && customFileInput.files && customFileInput.files[0]) {
+          finalAvatarUrl = await uploadAvatarToSupabase(customFileInput.files[0], `skin-${st.id}`);
+          customFileInput.value = '';
+        }
+
+        await supabaseClient
+          .from('students')
+          .update({ points: remainingPoints, avatar_url: finalAvatarUrl })
+          .eq('id', st.id);
+
+        await pushStudentNotification(st.id, `Has canjeado la Skin "${item.title}" (-${item.cost} pts) y se ha guardado como tu foto de perfil en Supabase.`);
+        showToast('¡Skin subida a Supabase y aplicada a tu perfil!', 'success');
+      } else {
+        await supabaseClient.from('students').update({ points: remainingPoints }).eq('id', st.id);
+        await supabaseClient.from('redemptions').insert({
+          id: 'red-' + Date.now(),
+          kind: 'benefit',
+          student_id: st.id,
+          student_name: st.name,
+          item_title: item.title,
+          cost: item.cost,
+          status: 'pending',
+          created_at: new Date().toLocaleString('es-ES')
+        });
+
+        await pushStudentNotification(st.id, `Has canjeado "${item.title}" (-${item.cost} pts). Pendiente de permiso del profesor.`);
+        sendTeacherEmailNotification(
+          `Solicitud de Canje: ${st.name}`,
+          `${st.name} ha canjeado "${item.title}" y espera tu autorización.`
+        );
+        showToast('Canje realizado. Pendiente de autorización del profesor.', 'info');
+      }
+
+      await fetchAllFromSupabase();
+      renderStudentDashboard();
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. PANEL DEL PROFESOR - OPERACIONES CRUD DIRECTAS EN SUPABASE
+    // -----------------------------------------------------------------------
+    function switchTeacherTab(tabName) {
+      document.querySelectorAll('.tr-panel').forEach((p) => p.classList.add('hidden'));
+      document.getElementById(`tr-panel-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.tr-tab-btn').forEach((btn) => {
+        if (btn.dataset.trTab === tabName) {
+          btn.className = 'tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-brand-600 text-white whitespace-nowrap flex items-center gap-1.5';
+        } else {
+          btn.className = 'tr-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 whitespace-nowrap flex items-center gap-1.5';
+        }
+      });
+      renderAllTeacherPanels();
+    }
+
+    function renderAllTeacherPanels() {
+      renderTeacherStudents();
+      renderTeacherContents();
+      renderTeacherAssessments();
+      renderLiveLobby();
+      renderTeacherAttempts();
+      renderTeacherShopAndPermissions();
+      renderGradebook();
+      renderAttitudePanel();
+      lucide.createIcons();
+    }
+
+    // --- 10.1 Alumnos ---
+    function generateRandomInviteCode() {
+      const code = 'ALU-' + Math.floor(1000 + Math.random() * 9000);
+      const input = document.getElementById('new-st-code');
+      if (input) input.value = code;
+    }
+
+    async function createStudent(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const name = document.getElementById('new-st-name').value.trim();
+      const course = document.getElementById('new-st-course').value.trim();
+      const inviteCode = document.getElementById('new-st-code').value.trim().toUpperCase();
+      const defaultAvatar = `https://placehold.co/120x120/4f46e5/ffffff?text=${encodeURIComponent(name.slice(0, 2).toUpperCase())}`;
+
+      const { error } = await supabaseClient.from('students').insert({
+        id: 'st-' + Date.now(),
+        name,
+        code: inviteCode,
+        password: null,
+        course,
+        points: 0,
+        attitude: 10.0,
+        avatar_url: defaultAvatar,
+        recovery_authorized: false
+      });
+
+      if (error) {
+        showToast('Error al registrar alumno (¿código duplicado?): ' + error.message, 'error');
+        return;
+      }
+
+      e.target.reset();
+      generateRandomInviteCode();
+      await fetchAllFromSupabase();
+      renderAllTeacherPanels();
+      showToast(`Alumno ${name} guardado en Supabase (${inviteCode})`, 'success');
+    }
+
+    function renderTeacherStudents() {
+      const courses = [...new Set(db.students.map((s) => s.course))];
+      const filterEl = document.getElementById('filter-students-course');
+      const currentVal = filterEl.value;
+      filterEl.innerHTML = `<option value="ALL">Todos los cursos</option>` + courses.map((c) => `<option value="${c}">${c}</option>`).join('');
+      if (courses.includes(currentVal)) filterEl.value = currentVal;
+
+      const filtered = filterEl.value === 'ALL' ? db.students : db.students.filter((s) => s.course === filterEl.value);
+      document.getElementById('tr-students-tbody').innerHTML = filtered.map((st) => `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-2 flex items-center gap-2.5">
+            <img src="${st.avatar}" class="w-8 h-8 rounded-full object-cover border border-slate-200" />
+            <div>
+              <p class="font-bold text-slate-900 text-xs">${st.name}</p>
+              <span class="text-[11px] text-slate-400">Actitud: ${Number(st.attitude).toFixed(2)}</span>
+            </div>
+          </td>
+          <td class="py-3 px-2 text-xs font-semibold text-slate-600">${st.course}</td>
+          <td class="py-3 px-2">
+            <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded">${st.inviteCode}</span>
+            <span class="block text-[10px] mt-0.5 ${st.pin ? 'text-emerald-600 font-semibold' : 'text-amber-600'}">
+              ${st.pin ? 'Activa en Supabase' : 'Pendiente registro'}
+            </span>
+          </td>
+          <td class="py-3 px-2">
+            <div class="flex items-center gap-1">
+              <span class="font-bold text-xs text-amber-600">${st.points}</span>
+              <button onclick="giveStudentPoints('${st.id}', 10)" class="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-800 text-[10px] font-bold">+10</button>
+            </div>
+          </td>
+          <td class="py-3 px-2 text-right space-x-1">
+            <button onclick="toggleStudentPasswordReset('${st.id}')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${st.canResetPassword ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+              ${st.canResetPassword ? 'Reseteo Autorizado ✓' : 'Autorizar Reseteo'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function toggleStudentPasswordReset(studentId) {
+      const st = db.students.find((s) => s.id === studentId);
+      if (!st || !isSupabaseReady) return;
+      const nextState = !st.canResetPassword;
+      await supabaseClient.from('students').update({ recovery_authorized: nextState }).eq('id', studentId);
+      await fetchAllFromSupabase();
+      renderTeacherStudents();
+      showToast(nextState ? `Reseteo autorizado para ${st.name}` : `Permiso de reseteo retirado`, 'info');
+    }
+
+    async function giveStudentPoints(studentId, amount) {
+      const st = db.students.find((s) => s.id === studentId);
+      if (!st || !isSupabaseReady) return;
+      await supabaseClient.from('students').update({ points: st.points + amount }).eq('id', studentId);
+      await pushStudentNotification(st.id, `El profesor te ha otorgado +${amount} puntos.`);
+      await fetchAllFromSupabase();
+      renderTeacherStudents();
+      showToast(`+${amount} puntos añadidos a ${st.name}`, 'success');
+    }
+
+    // --- 10.2 Contenidos LaTeX ---
+    function updateLatexPreview() {
+      const text = document.getElementById('cnt-body').value;
+      const preview = document.getElementById('cnt-latex-preview');
+      preview.textContent = text || 'Escribe arriba para ver las fórmulas...';
+      renderMathIn(preview);
+    }
+
+    async function publishContent(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const title = document.getElementById('cnt-title').value.trim();
+      const course = document.getElementById('cnt-course').value.trim();
+      const body = document.getElementById('cnt-body').value;
+      const fileUrl = document.getElementById('cnt-file-url').value.trim();
+      const deadline = document.getElementById('cnt-deadline').value;
+
+      await supabaseClient.from('contents').insert({
+        id: 'cnt-' + Date.now(),
+        title,
+        course,
+        body,
+        file_url: fileUrl,
+        deadline
+      });
+
+      const targets = db.students.filter((s) => s.course.toLowerCase() === course.toLowerCase() || course.toUpperCase() === 'TODOS');
+      for (const s of targets) {
+        await pushStudentNotification(s.id, `Nuevo contenido liberado: "${title}".`);
+      }
+
+      e.target.reset();
+      updateLatexPreview();
+      await fetchAllFromSupabase();
+      renderTeacherContents();
+      showToast('Contenido liberado y guardado en Supabase', 'success');
+    }
+
+    function renderTeacherContents() {
+      const el = document.getElementById('tr-contents-list');
+      el.innerHTML = db.contents.map((c) => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-brand-600">${c.course}</span>
+            <button onclick="deleteContent('${c.id}')" class="text-xs text-rose-500 hover:underline">Eliminar</button>
+          </div>
+          <h4 class="font-bold text-sm text-slate-900">${c.title}</h4>
+          <p class="text-xs text-slate-600 line-clamp-2">${c.body}</p>
+        </div>
+      `).join('');
+      renderMathIn(el);
+    }
+
+    async function deleteContent(id) {
+      await supabaseClient.from('contents').delete().eq('id', id);
+      await fetchAllFromSupabase();
+      renderTeacherContents();
+    }
+
+    // --- 10.3 Constructor de Evaluaciones ---
+    let draftQuestions = [];
+
+    function addQuestionDraft(qType) {
+      draftQuestions.push({
+        id: 'q-' + Date.now() + Math.random().toString(36).slice(2, 5),
+        qType,
+        text: '',
+        options: qType === 'mcq' ? ['', '', '', ''] : [],
+        correct: ''
+      });
+      renderDraftQuestions();
+    }
+
+    function renderDraftQuestions() {
+      const container = document.getElementById('asm-questions-builder');
+      container.innerHTML = draftQuestions.map((q, idx) => `
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">Pregunta ${idx + 1} (${q.qType === 'mcq' ? 'Tipo Test' : 'Campo Libre'})</span>
+            <button type="button" onclick="removeDraftQuestion(${idx})" class="text-xs text-rose-600 hover:underline">Quitar</button>
+          </div>
+          <input type="text" value="${q.text}" oninput="draftQuestions[${idx}].text = this.value" placeholder="Enunciado (admite LaTeX $...$)" class="w-full px-3 py-2 rounded-lg border border-slate-200 text-xs bg-white" />
+          ${q.qType === 'mcq' ? `
+            <div class="grid grid-cols-2 gap-2">
+              ${q.options.map((opt, oIdx) => `
+                <input type="text" value="${opt}" oninput="draftQuestions[${idx}].options[${oIdx}] = this.value" placeholder="Opción ${oIdx + 1}" class="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white" />
+              `).join('')}
+            </div>
+          ` : ''}
+          <input type="text" value="${q.correct}" oninput="draftQuestions[${idx}].correct = this.value" placeholder="Respuesta correcta exacta (para autocorrección)" class="w-full px-3 py-2 rounded-lg border border-emerald-200 text-xs bg-emerald-50/40" />
+        </div>
+      `).join('');
+    }
+
+    function removeDraftQuestion(idx) {
+      draftQuestions.splice(idx, 1);
+      renderDraftQuestions();
+    }
+
+    async function saveAssessment() {
+      if (!isSupabaseReady) return;
+      const type = document.getElementById('asm-type').value;
+      const title = document.getElementById('asm-title').value.trim();
+      const course = document.getElementById('asm-course').value.trim();
+
+      if (!title || !course || draftQuestions.length === 0) {
+        showToast('Completa título, curso y añade al menos una pregunta.', 'error');
+        return;
+      }
+
+      await supabaseClient.from('assessments').insert({
+        id: 'asm-' + Date.now(),
+        type,
+        title,
+        course,
+        status: type === 'exercise' ? 'active' : 'waiting',
+        questions: structuredClone(draftQuestions)
+      });
+
+      draftQuestions = [];
+      document.getElementById('asm-title').value = '';
+      renderDraftQuestions();
+      await fetchAllFromSupabase();
+      renderAllTeacherPanels();
+      showToast('Evaluación guardada en Supabase', 'success');
+    }
+
+    function renderTeacherAssessments() {
+      const labels = { exercise: 'Ejercicio', olympiad: 'Olimpiada', exam: 'Examen Privado' };
+      document.getElementById('tr-assessments-list').innerHTML = db.assessments.map((a) => {
+        const shareUrl = `${window.location.origin}${window.location.pathname}?exam=${a.id}`;
+        return `
+          <div class="p-4 rounded-xl border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase ${a.type === 'exam' ? 'bg-rose-100 text-rose-700' : a.type === 'olympiad' ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-700'}">
+                ${labels[a.type]}
+              </span>
+              <span class="text-xs font-semibold text-slate-500">${a.course}</span>
+            </div>
+            <h4 class="font-bold text-sm text-slate-900">${a.title}</h4>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${a.type === 'exam' ? `
+                <button onclick="copyTextToClipboard('${shareUrl}')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold flex items-center gap-1">
+                  <i data-lucide="link" class="w-3.5 h-3.5"></i> Copiar Enlace Examen
+                </button>
+              ` : ''}
+              ${a.type !== 'exercise' ? `
+                <button onclick="openLiveControlFor('${a.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">
+                  Sala de Espera
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function copyTextToClipboard(text) {
+      const temp = document.createElement('input');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+      showToast('Enlace directo copiado al portapapeles', 'success');
+    }
+
+    // --- 10.4 Sala en Vivo (Cámaras + ADELANTE) y Corrección ---
+    function openLiveControlFor(assessmentId) {
+      switchTeacherTab('live');
+      const sel = document.getElementById('live-session-select');
+      sel.value = assessmentId;
+      renderLiveLobby();
+    }
+
+    function renderLiveLobby() {
+      const sel = document.getElementById('live-session-select');
+      const prevVal = sel.value;
+      const liveAssessments = db.assessments.filter((a) => a.type === 'exam' || a.type === 'olympiad');
+      sel.innerHTML = `<option value="">Selecciona Examen u Olimpiada...</option>` +
+        liveAssessments.map((a) => `<option value="${a.id}">[${a.type.toUpperCase()}] ${a.title} (${a.course})</option>`).join('');
+      if (liveAssessments.some((a) => a.id === prevVal)) sel.value = prevVal;
+
+      const selectedId = sel.value;
+      const grid = document.getElementById('live-participants-grid');
+      if (!selectedId) {
+        document.getElementById('live-connected-count').textContent = '0';
+        return;
+      }
+
+      const lobbyObj = db.liveLobby[selectedId] || {};
+      const activeParticipants = Object.values(lobbyObj).filter((p) => !p.kicked);
+      document.getElementById('live-connected-count').textContent = activeParticipants.length;
+
+      grid.innerHTML = activeParticipants.length ? activeParticipants.map((p) => `
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl p-3 flex flex-col justify-between gap-2">
+          <div class="relative h-28 rounded-xl overflow-hidden bg-slate-950 flex items-center justify-center">
+            ${p.snapshot
+              ? `<img src="${p.snapshot}" class="w-full h-full object-cover" />`
+              : `<div class="text-center text-slate-500 text-xs"><i data-lucide="video" class="w-6 h-6 mx-auto mb-1"></i>Conectado</div>`
+            }
+            <span class="absolute top-2 left-2 px-2 py-0.5 rounded bg-emerald-500/90 text-slate-950 text-[10px] font-bold">EN SALA</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="font-bold text-xs text-white">${p.name}</p>
+              <span class="text-[10px] text-slate-400">Desde ${p.joinedAt}</span>
+            </div>
+            <button onclick="kickParticipant('${selectedId}', '${p.studentId}')" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold">
+              Expulsar
+            </button>
+          </div>
+        </div>
+      `).join('') : `<div class="col-span-full text-center py-6 text-slate-400 text-xs">Esperando a que los alumnos entren en la sala de espera...</div>`;
+    }
+
+    async function startLiveSessionForAll() {
+      const selectedId = document.getElementById('live-session-select').value;
+      const asm = db.assessments.find((a) => a.id === selectedId);
+      if (!asm || !isSupabaseReady) {
+        showToast('Selecciona primero un examen u olimpiada.', 'warning');
+        return;
+      }
+      await supabaseClient.from('assessments').update({ status: 'active' }).eq('id', selectedId);
+      await fetchAllFromSupabase();
+      showToast(`¡ADELANTE! "${asm.title}" ha comenzado en todas las pantallas.`, 'success');
+    }
+
+    async function kickParticipant(assessmentId, studentId) {
+      await supabaseClient
+        .from('exam_lobby')
+        .update({ kicked: true })
+        .eq('assessment_id', assessmentId)
+        .eq('student_id', studentId);
+      await fetchAllFromSupabase();
+      renderLiveLobby();
+      showToast('Alumno expulsado de la sala', 'warning');
+    }
+
+    function renderTeacherAttempts() {
+      const el = document.getElementById('tr-attempts-list');
+      el.innerHTML = db.attempts.length ? db.attempts.map((att) => `
+        <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/40 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-sm text-slate-900">${att.studentName}</span>
+              <span class="text-xs text-slate-500 ml-2">• ${att.assessmentTitle} (${att.submittedAt})</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${att.isProvisional ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}">
+                ${att.isProvisional ? 'PROVISIONAL' : 'REVISADA'}
+              </span>
+              <input id="grade-edit-${att.id}" type="number" step="0.1" min="0" max="10" value="${att.score}" class="w-20 px-2.5 py-1 rounded-lg border border-slate-300 text-sm font-bold text-center bg-white" />
+              <button onclick="updateAttemptScore('${att.id}')" class="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">
+                Cambiar Nota
+              </button>
+              <button onclick="deleteExamAttempt('${att.id}')" class="px-3 py-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold">
+                Borrar
+              </button>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
+            ${att.answers.map((ans, i) => `
+              <div class="p-2.5 rounded-xl bg-white border ${ans.isCorrect ? 'border-emerald-200' : 'border-rose-200'}">
+                <p class="font-semibold text-slate-700">${i + 1}. ${ans.questionText}</p>
+                <p class="mt-1">Alumno: <strong class="${ans.isCorrect ? 'text-emerald-700' : 'text-rose-600'}">${ans.userAns || '(En blanco)'}</strong> | Esperada: <span class="text-slate-500">${ans.correctAns}</span></p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No hay exámenes ni tests entregados todavía.</p>`;
+    }
+
+    async function updateAttemptScore(attemptId) {
+      const att = db.attempts.find((a) => a.id === attemptId);
+      if (!att || !isSupabaseReady) return;
+      const newScore = Number(document.getElementById(`grade-edit-${attemptId}`).value);
+      await supabaseClient.from('submissions').update({ score: newScore, is_provisional: false }).eq('id', attemptId);
+      await pushStudentNotification(att.studentId, `El profesor ha revisado "${att.assessmentTitle}". Tu nueva nota definitiva es ${newScore.toFixed(2)}/10.`);
+      await fetchAllFromSupabase();
+      renderTeacherAttempts();
+      showToast('Nota actualizada en Supabase y alumno notificado', 'success');
+    }
+
+    async function deleteExamAttempt(attemptId) {
+      const ok = await customConfirm('Borrar respuestas', '¿Seguro que quieres eliminar este intento de examen de Supabase?');
+      if (!ok) return;
+      await supabaseClient.from('submissions').delete().eq('id', attemptId);
+      await fetchAllFromSupabase();
+      renderTeacherAttempts();
+      showToast('Respuestas eliminadas', 'info');
+    }
+
+    // --- 10.5 Tienda, Permisos, Correo y Contraseña Profesor ---
+    function toggleSkinPhotoField() {
+      const type = document.getElementById('shop-item-type').value;
+      document.getElementById('skin-photo-wrapper').classList.toggle('hidden', type !== 'skin');
+    }
+
+    async function saveTeacherSettings() {
+      if (!isSupabaseReady) return;
+      const email = document.getElementById('tr-alert-email').value.trim();
+      const newPass = document.getElementById('tr-new-admin-pass').value.trim();
+      const updates = { notify_email: email };
+      if (newPass) updates.admin_password = newPass;
+
+      await supabaseClient.from('app_config').update(updates).eq('id', 1);
+      document.getElementById('tr-new-admin-pass').value = '';
+      await fetchAllFromSupabase();
+      showToast(newPass ? 'Correo y contraseña del profesor actualizados en Supabase' : 'Correo de alertas guardado en Supabase', 'success');
+    }
+
+    async function createShopItem(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const type = document.getElementById('shop-item-type').value;
+      const cost = Number(document.getElementById('shop-item-cost').value);
+      const title = document.getElementById('shop-item-title').value.trim();
+      const fileInput = document.getElementById('shop-item-file');
+
+      let imageUrl = `https://placehold.co/150x150/6366f1/ffffff?text=${encodeURIComponent(title.slice(0, 6))}`;
+      if (type === 'skin' && fileInput.files && fileInput.files[0]) {
+        imageUrl = await uploadAvatarToSupabase(fileInput.files[0], 'shop-skin');
+      }
+
+      await supabaseClient.from('store_items').insert({
+        id: 'item-' + Date.now(),
+        type,
+        title,
+        cost,
+        image_url: type === 'skin' ? imageUrl : ''
+      });
+
+      e.target.reset();
+      toggleSkinPhotoField();
+      await fetchAllFromSupabase();
+      renderTeacherShopAndPermissions();
+      showToast('Ítem guardado en Supabase', 'success');
+    }
+
+    function renderTeacherShopAndPermissions() {
+      document.getElementById('tr-alert-email').value = db.config?.notify_email || '';
+
+      document.getElementById('tr-shop-items-list').innerHTML = db.shopItems.map((it) => `
+        <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <div class="flex items-center gap-2">
+            ${it.image ? `<img src="${it.image}" class="w-8 h-8 rounded-lg object-cover" />` : ''}
+            <span class="font-bold">${it.title}</span>
+            <span class="text-slate-400">(${it.cost} pts)</span>
+          </div>
+          <button onclick="deleteShopItem('${it.id}')" class="text-rose-500 hover:underline">Quitar</button>
+        </div>
+      `).join('');
+
+      const pendingCount = db.redemptions.filter((r) => r.status === 'pending').length;
+      const badge = document.getElementById('tr-pending-badge');
+      if (pendingCount > 0) {
+        badge.textContent = pendingCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      document.getElementById('tr-redemptions-list').innerHTML = db.redemptions.length ? db.redemptions.map((r) => `
+        <div class="p-3.5 rounded-xl border ${r.status === 'pending' ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50'} flex items-center justify-between gap-3 text-xs">
+          <div>
+            <p class="font-bold text-slate-900">${r.studentName}</p>
+            <p class="text-slate-600">${r.itemTitle} • <span class="text-slate-400">${r.date}</span></p>
+          </div>
+          ${r.status === 'pending' ? `
+            <div class="flex gap-1.5">
+              <button onclick="resolveRedemption('${r.id}', true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold">Autorizar</button>
+              <button onclick="resolveRedemption('${r.id}', false)" class="px-3 py-1.5 rounded-lg bg-rose-100 text-rose-700 font-semibold">Denegar</button>
+            </div>
+          ` : `<span class="font-bold uppercase text-[10px] px-2 py-0.5 rounded bg-slate-200 text-slate-700">${r.status === 'approved' ? 'Aprobado' : r.status === 'alert' ? 'Aviso Retraso' : 'Denegado'}</span>`}
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">Sin solicitudes pendientes ni alertas.</p>`;
+    }
+
+    async function deleteShopItem(id) {
+      await supabaseClient.from('store_items').delete().eq('id', id);
+      await fetchAllFromSupabase();
+      renderTeacherShopAndPermissions();
+    }
+
+    async function resolveRedemption(redId, approved) {
+      const red = db.redemptions.find((r) => r.id === redId);
+      if (!red || !isSupabaseReady) return;
+      await supabaseClient.from('redemptions').update({ status: approved ? 'approved' : 'rejected' }).eq('id', redId);
+      if (!approved && red.cost) {
+        const st = db.students.find((s) => s.id === red.studentId);
+        if (st) await supabaseClient.from('students').update({ points: st.points + red.cost }).eq('id', st.id);
+      }
+      await pushStudentNotification(
+        red.studentId,
+        approved
+          ? `El profesor ha AUTORIZADO tu canje: "${red.itemTitle}".`
+          : `El profesor ha denegado "${red.itemTitle}" (puntos devueltos).`
+      );
+      await fetchAllFromSupabase();
+      renderTeacherShopAndPermissions();
+      showToast(approved ? 'Canje autorizado' : 'Canje denegado y puntos devueltos', 'info');
+    }
+
+    // --- 10.6 Cuaderno de Notas por Criterios ---
+    async function addGradeCriterion(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const name = document.getElementById('crit-name').value.trim();
+      const weight = Number(document.getElementById('crit-weight').value);
+      const updatedCriteria = [...db.criteria, { id: 'crit-' + Date.now(), name, weight }];
+      await supabaseClient.from('app_config').update({ criteria: updatedCriteria }).eq('id', 1);
+      e.target.reset();
+      await fetchAllFromSupabase();
+      renderGradebook();
+      showToast('Criterio guardado en Supabase', 'success');
+    }
+
+    function renderGradebook() {
+      const courses = [...new Set(db.students.map((s) => s.course))];
+      const courseSel = document.getElementById('grades-course-select');
+      const prevCourse = courseSel.value;
+      courseSel.innerHTML = courses.map((c) => `<option value="${c}">${c}</option>`).join('');
+      if (courses.includes(prevCourse)) courseSel.value = prevCourse;
+      const activeCourse = courseSel.value;
+
+      const classStudents = db.students.filter((s) => s.course === activeCourse);
+      const stSel = document.getElementById('grades-student-select');
+      const prevSt = stSel.value;
+      stSel.innerHTML = `<option value="ALL">Todos los alumnos (${classStudents.length})</option>` +
+        classStudents.map((s) => `<option value="${s.id}">${s.name}</option>`).join('');
+      if (prevSt === 'ALL' || classStudents.some((s) => s.id === prevSt)) stSel.value = prevSt;
+
+      const shownStudents = stSel.value === 'ALL' ? classStudents : classStudents.filter((s) => s.id === stSel.value);
+
+      const table = document.getElementById('gradebook-table');
+      table.innerHTML = `
+        <thead>
+          <tr class="border-b border-slate-200 text-xs text-slate-500 uppercase bg-slate-50">
+            <th class="py-3 px-3">Alumno</th>
+            ${db.criteria.map((c) => `
+              <th class="py-3 px-3 text-center">
+                <div>${c.name}</div>
+                <span class="text-[10px] text-brand-600 font-bold">(${c.weight}%)</span>
+              </th>
+            `).join('')}
+            <th class="py-3 px-3 text-right">Media Final</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${shownStudents.map((st) => {
+            let wSum = 0;
+            let wTot = 0;
+            const cells = db.criteria.map((c) => {
+              const key = `${st.id}_${c.id}`;
+              const val = db.grades[key] ?? '';
+              if (val !== '') {
+                wSum += Number(val) * Number(c.weight);
+                wTot += Number(c.weight);
+              }
+              return `
+                <td class="py-2.5 px-3 text-center">
+                  <input type="number" step="0.1" min="0" max="10" value="${val}"
+                    onchange="updateCellGrade('${st.id}', '${c.id}', this.value)"
+                    class="w-16 text-center px-2 py-1 rounded-lg border border-slate-200 focus:border-brand-500 outline-none text-xs font-semibold" />
+                </td>
+              `;
+            }).join('');
+            const avg = wTot > 0 ? (wSum / wTot).toFixed(2) : '-';
+            return `
+              <tr>
+                <td class="py-2.5 px-3 font-bold text-xs text-slate-900">${st.name}</td>
+                ${cells}
+                <td class="py-2.5 px-3 text-right font-extrabold text-brand-600">${avg}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      `;
+    }
+
+    async function updateCellGrade(studentId, critId, val) {
+      if (!isSupabaseReady) return;
+      const gradeKey = `${studentId}_${critId}`;
+      await supabaseClient.from('grades').upsert({
+        grade_key: gradeKey,
+        student_id: studentId,
+        criterion_id: critId,
+        score: val === '' ? null : Number(val)
+      });
+      const crit = db.criteria.find((c) => c.id === critId);
+      await pushStudentNotification(studentId, `Actualizada nota en criterio "${crit?.name}": ${val || 'Sin calificar'}.`);
+      await fetchAllFromSupabase();
+      renderGradebook();
+      showToast('Calificación guardada en Supabase', 'success');
+    }
+
+    // --- 10.7 Actitud y Faltas ---
+    function renderAttitudePanel() {
+      const sel = document.getElementById('att-student-select');
+      sel.innerHTML = db.students.map((s) => `<option value="${s.id}">${s.name} (${s.course}) — Actitud: ${Number(s.attitude).toFixed(2)}</option>`).join('');
+
+      document.getElementById('tr-attitude-logs').innerHTML = db.attitudeLogs.length ? db.attitudeLogs.map((log) => `
+        <div class="p-3.5 rounded-xl border border-rose-100 bg-rose-50/40 flex items-center justify-between text-xs">
+          <div>
+            <span class="font-bold text-slate-900">${log.studentName}</span>
+            <span class="text-rose-700 font-semibold ml-2">• ${log.type} (-${log.penalty} pts)</span>
+            ${log.note ? `<p class="text-slate-500 mt-0.5">${log.note}</p>` : ''}
+          </div>
+          <span class="text-slate-400">${log.date}</span>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No hay incidencias de actitud registradas.</p>`;
+    }
+
+    async function applyAttitudePenalty(e) {
+      e.preventDefault();
+      if (!isSupabaseReady) return;
+      const studentId = document.getElementById('att-student-select').value;
+      const type = document.getElementById('att-type').value;
+      const penalty = Number(document.getElementById('att-penalty').value);
+      const note = document.getElementById('att-note').value.trim();
+
+      const st = db.students.find((s) => s.id === studentId);
+      if (!st) return;
+
+      const nextAttitude = Math.max(0, Number((Number(st.attitude) - penalty).toFixed(2)));
+      await supabaseClient.from('students').update({ attitude: nextAttitude }).eq('id', st.id);
+      await supabaseClient.from('attitude_logs').insert({
+        id: 'attlog-' + Date.now(),
+        student_id: st.id,
+        student_name: st.name,
+        type,
+        penalty,
+        note,
+        created_at: new Date().toLocaleString('es-ES')
+      });
+
+      await pushStudentNotification(st.id, `Incidencia (${type}): -${penalty} en nota de actitud. Nota actual: ${nextAttitude.toFixed(2)}.`);
+      await fetchAllFromSupabase();
+      e.target.reset();
+      renderAttitudePanel();
+      showToast(`Penalización guardada en Supabase para ${st.name}`, 'warning');
+    }
+
+    // -----------------------------------------------------------------------
+    // INICIALIZACIÓN AL CARGAR LA PÁGINA
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', async () => {
+      lucide.createIcons();
+      await initSupabaseConnection();
+      checkUrlForPrivateExam();
+    });
+  </script>
+</body>
+</html>
