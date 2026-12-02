@@ -1311,9 +1311,12 @@ jobs:
   <script>
     // -----------------------------------------------------------------------
     // 1. VARIABLES DE ENTORNO INYECTABLES EN BUILD (GITHUB ACTIONS SECRETS)
+    //    Y VALORES POR DEFECTO PRECONFIGURADOS DE SUPABASE
     // -----------------------------------------------------------------------
     const INJECTED_SUPABASE_URL = "__SUPABASE_URL__";
     const INJECTED_SUPABASE_ANON_KEY = "__SUPABASE_ANON_KEY__";
+    const DEFAULT_SUPABASE_URL = "https://azjbgaxzwatznnukylzq.supabase.co";
+    const DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_sjcoYCOFxA8O51B7Nz35gA_FOudWX1l";
     const STORAGE_CFG_KEY = "aulamaster_sb_config_v2";
 
     // -----------------------------------------------------------------------
@@ -1322,11 +1325,11 @@ jobs:
     const SUPABASE_SQL_SCRIPT = `-- Ejecuta este script completo en Supabase -> SQL Editor
 CREATE TABLE IF NOT EXISTS app_config (
   id INT PRIMARY KEY DEFAULT 1,
-  admin_password TEXT NOT NULL DEFAULT 'profe123',
+  admin_password TEXT NOT NULL DEFAULT 'admin1234',
   notify_email TEXT DEFAULT '',
   criteria JSONB NOT NULL DEFAULT '[{"id":"crit-1","name":"Exámenes","weight":60},{"id":"crit-2","name":"Prácticas","weight":40}]'::jsonb
 );
-INSERT INTO app_config (id, admin_password) VALUES (1, 'profe123') ON CONFLICT (id) DO NOTHING;
+INSERT INTO app_config (id, admin_password) VALUES (1, 'admin1234') ON CONFLICT (id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS courses (
   id TEXT PRIMARY KEY,
@@ -1565,7 +1568,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE
         && INJECTED_SUPABASE_URL.startsWith("https://")
         && !INJECTED_SUPABASE_URL.includes("__SUPABASE_URL__");
       const keyOk = typeof INJECTED_SUPABASE_ANON_KEY === "string"
-        && INJECTED_SUPABASE_ANON_KEY.length > 20
+        && INJECTED_SUPABASE_ANON_KEY.length > 10
         && !INJECTED_SUPABASE_ANON_KEY.includes("__SUPABASE_ANON_KEY__");
       return urlOk && keyOk;
     }
@@ -1595,19 +1598,26 @@ ALTER PUBLICATION supabase_realtime ADD TABLE
           source: "Configuración local"
         };
       }
-      return null;
+      return {
+        url: DEFAULT_SUPABASE_URL,
+        anonKey: DEFAULT_SUPABASE_PUBLISHABLE_KEY,
+        source: "Preconfigurado"
+      };
     }
 
     function openConfigModal() {
       const saved = readSavedLocalConfig();
-      document.getElementById("cfg-sb-url").value = saved?.url || (hasValidInjectedEnv() ? INJECTED_SUPABASE_URL : "");
-      document.getElementById("cfg-sb-key").value = saved?.anonKey || (hasValidInjectedEnv() ? INJECTED_SUPABASE_ANON_KEY : "");
+      const activeCfg = resolveSupabaseConfig();
+      document.getElementById("cfg-sb-url").value = saved?.url || activeCfg.url;
+      document.getElementById("cfg-sb-key").value = saved?.anonKey || activeCfg.anonKey;
 
       const summary = document.getElementById("env-status-summary");
       if (hasValidInjectedEnv()) {
         summary.innerHTML = `<span class="text-emerald-700 font-bold">Variables inyectadas desde GitHub Actions Secrets</span> (<code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code>).`;
+      } else if (saved && saved.url && saved.anonKey) {
+        summary.innerHTML = `<span class="text-emerald-700 font-bold">Conexión personalizada activa</span> en este navegador. También se admiten reemplazos en build para <code>__SUPABASE_URL__</code> y <code>__SUPABASE_ANON_KEY__</code>.`;
       } else {
-        summary.innerHTML = `Las variables <code>__SUPABASE_URL__</code> y <code>__SUPABASE_ANON_KEY__</code> no están inyectadas en este build. Puedes guardarlas aquí en el navegador o configurar los Secrets en GitHub Actions.`;
+        summary.innerHTML = `<span class="text-emerald-700 font-bold">Supabase preconfigurado</span> con la URL y clave pública por defecto (<code>${escapeHtml(DEFAULT_SUPABASE_URL)}</code>). Puedes sobrescribirlas aquí o inyectarlas vía GitHub Actions.`;
       }
 
       document.getElementById("config-modal").classList.remove("hidden");
@@ -1733,7 +1743,7 @@ ALTER PUBLICATION supabase_realtime ADD TABLE
       if (cfgRes.data) {
         state.config = {
           id: 1,
-          admin_password: cfgRes.data.admin_password || "profe123",
+          admin_password: cfgRes.data.admin_password || "admin1234",
           notify_email: cfgRes.data.notify_email || "",
           criteria: Array.isArray(cfgRes.data.criteria) ? cfgRes.data.criteria : []
         };
