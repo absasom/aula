@@ -33,8 +33,8 @@ jobs:
           import os, pathlib
           p = pathlib.Path("index.html")
           html = p.read_text(encoding="utf-8")
-          html = html.replace("https://azjbgaxzwatznnukylzq.supabase.co", os.environ.get("SUPABASE_URL", ""))
-          html = html.replace("sb_publishable_sjcoYCOFxA8O51B7Nz35gA_FOudWX1l", os.environ.get("SUPABASE_ANON_KEY", ""))
+          html = html.replace("__SUPABASE_URL__", os.environ.get("SUPABASE_URL", ""))
+          html = html.replace("__SUPABASE_ANON_KEY__", os.environ.get("SUPABASE_ANON_KEY", ""))
           p.write_text(html, encoding="utf-8")
           '
 
