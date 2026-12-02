@@ -1,9 +1,8 @@
-# Guarda este archivo en tu repositorio como: .github/workflows/deploy.yml
 name: Deploy AulaMaster to GitHub Pages
 
 on:
   push:
-    branches: [ main ]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
@@ -11,8 +10,12 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
 jobs:
-  deploy:
+  build_and_deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,13 +24,19 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Inject Supabase Secrets into index.html
+      - name: Inject Supabase Environment Variables into index.html
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          sed -i "s|__SUPABASE_URL__|${SUPABASE_URL}|g" index.html
-          sed -i "s|__SUPABASE_ANON_KEY__|${SUPABASE_ANON_KEY}|g" index.html
+          python3 -c '
+          import os, pathlib
+          p = pathlib.Path("index.html")
+          html = p.read_text(encoding="utf-8")
+          html = html.replace("https://azjbgaxzwatznnukylzq.supabase.co", os.environ.get("SUPABASE_URL", ""))
+          html = html.replace("sb_publishable_sjcoYCOFxA8O51B7Nz35gA_FOudWX1l", os.environ.get("SUPABASE_ANON_KEY", ""))
+          p.write_text(html, encoding="utf-8")
+          '
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -35,7 +44,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: "."
 
       - name: Deploy to GitHub Pages
         id: deployment
